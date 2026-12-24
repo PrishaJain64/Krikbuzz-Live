@@ -9,6 +9,7 @@ from app.engine.replay import load_deliveries, replay_engine
 
 router = APIRouter()
 
+
 @router.websocket("/ws")
 async def match_websocket(
     websocket: WebSocket,
@@ -16,17 +17,17 @@ async def match_websocket(
     since: int = Query(0, ge=0),
 ):
     if matchId != "demo":
-        await websocket.close(code=1008, reason="Unknown demo match")
+        await websocket.close(
+            code=1008,
+            reason="Unknown demo match",
+        )
         return
 
-    await manager.connect(websocket, since)
+    state = await manager.connect(websocket, since)
 
     try:
-        state = manager.active_connections[websocket]
-
-        # Hold this connection's lock during catch-up.
-        # Live broadcasts must wait until catch-up is complete.
-        async with state.lock:
+        try:
+            # The connection lock is already held.
             current_seq = replay_engine.current_seq
 
             missed_deliveries = await asyncio.to_thread(
@@ -40,7 +41,11 @@ async def match_websocket(
                     await websocket.send_json(delivery)
                     state.last_seq = delivery["seq"]
 
-        # Keep the connection open.
+        finally:
+            # Allow live Redis events after catch-up.
+            if state.lock.locked():
+                state.lock.release()
+
         while True:
             await websocket.receive_text()
 

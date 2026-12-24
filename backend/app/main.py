@@ -1,21 +1,32 @@
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
 from app.api.auth import router as auth_router
 from app.api.matches import router as matches_router
+from app.core.config import settings
 from app.engine.replay import replay_engine
-
+from app.realtime.redis_bus import RedisBus
 from app.realtime.websocket import router as websocket_router
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    replay_task = asyncio.create_task(replay_engine.run())
+    redis_bus = RedisBus(settings.REDIS_URL)
 
-    await asyncio.sleep(0.1)
+    # Establish the Redis subscription before replay begins.
+    await redis_bus.start()
+
+    replay_task = asyncio.create_task(
+        replay_engine.run(redis_bus.publish)
+    )
+
+    logger.info("Krikbuzz Redis replay service started.")
 
     yield
 
@@ -25,6 +36,11 @@ async def lifespan(app: FastAPI):
         await replay_task
     except asyncio.CancelledError:
         pass
+
+    await redis_bus.stop()
+
+    logger.info("Krikbuzz Redis replay service stopped.")
+
 
 app = FastAPI(
     title="Krikbuzz Live API",

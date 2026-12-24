@@ -4,7 +4,7 @@ import logging
 
 from app.core.database import SessionLocal
 from app.models.ball import Ball
-from app.realtime.manager import manager
+
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,13 @@ class ReplayEngine:
         self.current_seq = 0
         self.current_ball = None
 
-    async def run(self):
+    async def run(self, publish):
+        """
+        Replay saved deliveries and publish each event through Redis.
+
+        `publish` is supplied by the RedisBus instance.
+        """
+
         logger.info("Krikbuzz replay engine started.")
 
         while True:
@@ -96,13 +102,15 @@ class ReplayEngine:
                     self.current_seq = delivery["seq"]
                     self.current_ball = delivery
 
-                    await manager.broadcast(delivery)
+                    # Publish the ball through Redis Pub/Sub.
+                    await publish(delivery)
 
                 # The replay has finished. Reset the live state.
                 self.current_seq = 0
                 self.current_ball = None
 
-                await manager.broadcast({
+                # Notify subscribers that the replay is restarting.
+                await publish({
                     "type": "match_reset",
                     "match_id": MATCH_ID,
                     "message": "Match replay restarting.",
@@ -111,11 +119,13 @@ class ReplayEngine:
                 logger.info("Replay completed. Restarting.")
 
             except asyncio.CancelledError:
-                logger.info("Replay engine stopped.")
+                logger.info("Krikbuzz replay engine stopped.")
                 raise
 
             except Exception:
-                logger.exception("Replay engine encountered an error.")
+                logger.exception(
+                    "Replay engine encountered an error."
+                )
                 await asyncio.sleep(5)
 
 

@@ -1,6 +1,7 @@
 
-from fastapi import WebSocket
 import asyncio
+
+from fastapi import WebSocket
 
 
 class ConnectionState:
@@ -15,26 +16,18 @@ class ConnectionManager:
 
     async def connect(self, websocket: WebSocket, since: int):
         await websocket.accept()
-        self.active_connections[websocket] = ConnectionState(since)
+
+        state = ConnectionState(since)
+
+        # Lock before registering the connection.
+        # This prevents live events overtaking catch-up events.
+        await state.lock.acquire()
+
+        self.active_connections[websocket] = state
+        return state
 
     def disconnect(self, websocket: WebSocket):
         self.active_connections.pop(websocket, None)
-
-    async def send_catchup(self, websocket: WebSocket, deliveries: list):
-        state = self.active_connections.get(websocket)
-
-        if state is None:
-            return
-
-        async with state.lock:
-            for delivery in deliveries:
-                seq = delivery["seq"]
-
-                if seq <= state.last_seq:
-                    continue
-
-                await websocket.send_json(delivery)
-                state.last_seq = seq
 
     async def broadcast(self, message: dict):
         disconnected = []
@@ -45,7 +38,6 @@ class ConnectionManager:
                     if message.get("type") == "ball":
                         seq = message["seq"]
 
-                        # Avoid duplicate or out-of-order deliveries.
                         if seq <= state.last_seq:
                             continue
 
