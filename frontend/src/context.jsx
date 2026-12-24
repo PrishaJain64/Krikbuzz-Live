@@ -1,0 +1,47 @@
+import { createContext, useContext, useEffect, useState } from 'react'
+
+const Ctx = createContext(null)
+export const useApp = () => useContext(Ctx)
+
+// A token past its expiry counts as logged out
+function readSession() {
+  try {
+    const raw = localStorage.getItem('session') || sessionStorage.getItem('session')
+    const s = JSON.parse(raw)
+    const part = s.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(atob(part)).exp * 1000 > Date.now() ? s : null
+  } catch {
+    return null
+  }
+}
+
+export function AppProvider({ children }) {
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem('theme') ||
+      (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'),
+  )
+  const [session, setSession] = useState(readSession)
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('theme', theme)
+  }, [theme])
+
+  const clear = () => {
+    localStorage.removeItem('session')
+    sessionStorage.removeItem('session')
+  }
+  const signIn = (data, remember = true) => {
+    clear()
+    ;(remember ? localStorage : sessionStorage).setItem('session', JSON.stringify(data))
+    setSession(data)
+  }
+  const signOut = () => { clear(); setSession(null) }
+  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark')
+
+  return (
+    <Ctx.Provider value={{ theme, toggleTheme, user: session?.user, signIn, signOut }}>
+      {children}
+    </Ctx.Provider>
+  )
+}
