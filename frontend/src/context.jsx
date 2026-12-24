@@ -40,7 +40,7 @@ export function AppProvider({ children }) {
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark')
 
   return (
-    <Ctx.Provider value={{ theme, toggleTheme, user: session?.user, signIn, signOut }}>
+    <Ctx.Provider value={{ theme, toggleTheme, user: session?.user, token: session?.token, signIn, signOut }}>
       {children}
     </Ctx.Provider>
   )

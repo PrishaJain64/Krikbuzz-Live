@@ -17,7 +17,7 @@ export default function Login() {
     try {
       const data = await post('login', { email: f.get('email'), password: f.get('password') })
       signIn(data, f.has('remember'))
-      navigate('/')
+      navigate('/matches')
     } catch (err) {
       setError(err.message); setBusy(false)
     }

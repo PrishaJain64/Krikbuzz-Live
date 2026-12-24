@@ -48,3 +48,16 @@ meter{width:100%}
 .error{color:var(--red);margin:0}
 .divider{color:var(--muted)}
 @media(max-width:760px){.card{grid-template-columns:1fr}aside{display:none}nav{display:none}}
+
+.matches{max-width:1040px;padding-bottom:48px}
+.matches section{margin-top:28px}
+.search{width:100%;margin-bottom:12px;padding:11px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit}
+nav [aria-current]{color:var(--link);font-weight:600}
+.featured{text-align:center;color:#fff;padding:20px;border:1px solid var(--green);border-radius:14px;background:linear-gradient(#06101acc,#06101acc),url(/stadium.jpg) center/cover}
+.featured small{color:#cbd5df}
+.featured b{color:#ff6b7f}
+.team{display:flex;align-items:center;gap:8px;font-weight:700;max-width:42%}
+.team img{width:32px;height:32px;object-fit:contain}
+hr{border:0;border-top:1px solid var(--line)}
+.win{color:var(--link)}
+@media(max-width:760px){.matches~nav,.nav nav{display:flex}}

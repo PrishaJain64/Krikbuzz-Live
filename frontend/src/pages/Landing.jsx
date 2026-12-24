@@ -25,7 +25,7 @@ export default function Landing() {
     <>
       <header className="nav">
         <Logo />
-        <nav><a href="#top">Home</a><a href="#live">Live Center</a><a href="#features">Features</a><a href="#how">How it works</a></nav>
+        <nav><a href="#top">Home</a><Link to={user ? "/matches" : "/login"}>Matches</Link><a href="#live">Live Center</a><a href="#features">Features</a><a href="#how">How it works</a></nav>
         <div className="actions">
           <ThemeToggle />
           {user ? (

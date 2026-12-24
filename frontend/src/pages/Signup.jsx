@@ -22,7 +22,7 @@ export default function Signup() {
     setError(''); setBusy(true)
     try {
       signIn(await post('signup', { name: f.get('name').trim(), email: f.get('email'), password }))
-      navigate('/')
+      navigate('/matches')
     } catch (err) {
       setError(err.message); setBusy(false)
     }

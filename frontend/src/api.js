@@ -16,3 +16,14 @@ export async function post(path, body) {
     : data.detail
   throw new Error(detail || `Request failed (${res.status}). Check the backend logs.`)
 }
+
+export async function getUpcoming(token) {
+  const res = await fetch('/api/matches/upcoming', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  const data = await res.json().catch(() => ({}))
+  if (res.ok) return data
+  const error = new Error(data.detail || `Could not load matches (${res.status}).`)
+  error.status = res.status
+  throw error
+}
