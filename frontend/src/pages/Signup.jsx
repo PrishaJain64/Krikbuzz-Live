@@ -30,8 +30,8 @@ export default function Signup() {
 
   return (
     <AuthLayout headline="Join the Game. Become Part of the Action."
-      blurb="Live commentary, predictions and match arenas."
-      title="Create Your Account" intro="It takes less than a minute.">
+      blurb="Get instant access to live ball-by-ball telemetry, bilingual commentary, predictions, and live match arenas."
+      title="Create Your Account" intro="Get instant access to live ball-by-ball telemetry, bilingual commentary, and match arenas.">
       <form onSubmit={submit}>
         <Field label="Full Name" name="name" minLength={2} maxLength={100} placeholder="Virat Sharma" />
         <Field label="Email Address" name="email" type="email" placeholder="you@example.com" />

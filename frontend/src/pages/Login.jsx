@@ -25,8 +25,8 @@ export default function Login() {
 
   return (
     <AuthLayout headline="Your Match. Your Moments. Your Community."
-      blurb="Ball-by-ball updates, live predictions and fan arenas."
-      title="Welcome Back" intro="Sign in to follow live matches.">
+      blurb="Join millions of fans. Stream ball-by-ball telemetry, live predictions, and bilingual fan arenas."
+      title="Welcome Back" intro="Sign in to access live match telemetry, bilingual commentary, and fan arenas.">
       <form onSubmit={submit}>
         <Field label="Email Address" name="email" type="email" placeholder="you@example.com" />
         <Field label="Password" name="password" type="password" />

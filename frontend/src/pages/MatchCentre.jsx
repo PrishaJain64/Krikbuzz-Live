@@ -8,12 +8,6 @@ import { batter, bowler, label, overs, partnership } from '../stats'
 // Batting order of the demo replay (the feed does not send team names)
 const teams = ['India', 'Australia']
 
-const commentary = [
-  ['18.2', 'Cummins to Kohli', 'FOUR! Full outside off, driven through deep extra cover.'],
-  ['18.1', 'Cummins to Pandya', 'Short of a length, tucked to deep mid-wicket for a single.'],
-  ['17.6', 'Hazlewood to Kohli', 'SIX! Pitched in the slot and launched over long-on.'],
-]
-
 export default function MatchCentre() {
   const { user } = useApp()
   const { balls: all, status } = useMatchFeed('demo')
@@ -80,22 +74,15 @@ export default function MatchCentre() {
           </>
         )}
 
-        <p className="muted">The sections below are static sample content.</p>
-        <section className="panel">
-          <h3>Ball-by-Ball Commentary</h3>
-          {commentary.map(([ball, title, text]) => <p key={ball}><b>{ball} · {title}</b><br />{text}</p>)}
-        </section>
-        <div className="columns">
+        {last && (
           <section className="panel">
-            <h3>Win Probability</h3>
-            <meter min="0" max="100" value="64" />
-            <p>India 64% · Australia 36%</p>
+            <h3>Ball-by-Ball</h3>
+            {innings.slice(-8).reverse().map((b) => (
+              <p key={b.seq}><b>{b.over_index}.{b.ball_in_over} · {b.bowler} to {b.batter}</b><br />
+                {b.is_wicket ? `WICKET! ${b.player_out} (${b.dismissal_type})` : `${b.total_runs} run(s)${b.extra_type ? `, ${b.extra_type}` : ''}`}</p>
+            ))}
           </section>
-          <section className="panel">
-            <h3>Fan Poll</h3>
-            <p>Will India chase this down in the 19th over?<br />Yes 78% · No 22%</p>
-          </section>
-        </div>
+        )}
       </main>
     </>
   )

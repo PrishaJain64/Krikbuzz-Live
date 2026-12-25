@@ -27,3 +27,10 @@ export async function getUpcoming(token) {
   error.status = res.status
   throw error
 }
+
+export async function getCurrent(token) {
+  const res = await fetch('/api/matches/current', { headers: { Authorization: `Bearer ${token}` } })
+  const data = await res.json().catch(() => ({}))
+  if (res.ok) return data
+  throw new Error(data.detail || `Could not load live matches (${res.status}).`)
+}

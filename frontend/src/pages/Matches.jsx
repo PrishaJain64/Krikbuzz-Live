@@ -2,16 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { Logo, ThemeToggle } from '../components'
 import { useApp } from '../context'
-import { getUpcoming } from '../api'
+import { getCurrent, getUpcoming } from '../api'
+import LiveScore from '../LiveScore'
 
 const filters = ['All', 'Live', 'Upcoming', 'Completed', 'IPL', 'T20I', 'Tests']
-
-// Sample data: only upcoming fixtures come from the API
-const completed = [
-  { id: 1, name: 'GT vs RCB, IPL 2026', venue: 'Ahmedabad', type: 't20', score: 'GT 162/8, RCB 164/4', result: 'RCB won by 6 wickets' },
-  { id: 2, name: 'AUS vs PAK, T20I Series', venue: 'Sydney', type: 't20i', score: 'AUS 192/5, PAK 174/9', result: 'AUS won by 18 runs' },
-  { id: 3, name: 'NZ vs IND, ODI World Cup', venue: 'Kolkata', type: 'odi', score: 'NZ 284/7, IND 288/3', result: 'IND won by 7 wickets' },
-]
 
 const when = (gmt) =>
   new Date(gmt.endsWith('Z') ? gmt : `${gmt}Z`).toLocaleString('en-IN', {
@@ -41,6 +35,8 @@ export default function Matches() {
   const { user, token, signOut } = useApp()
   const [upcoming, setUpcoming] = useState(null)
   const [error, setError] = useState('')
+  const [current, setCurrent] = useState([])
+  const [liveError, setLiveError] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
   const [showAll, setShowAll] = useState(false)
@@ -52,6 +48,16 @@ export default function Matches() {
       .catch((e) => (e.status === 401 ? signOut() : setError(e.message)))
   }, [token])
 
+  useEffect(() => {
+    if (!token) return
+    const load = () => getCurrent(token)
+      .then((data) => { setCurrent(data); setLiveError('') })
+      .catch((e) => setLiveError(e.message))
+    load()
+    const timer = setInterval(load, 60000)
+    return () => clearInterval(timer)
+  }, [token])
+
   if (!user) return <Navigate to="/login" replace />
 
   const visible = (m) =>
@@ -59,8 +65,21 @@ export default function Matches() {
     `${m.name} ${m.venue} ${m.teams?.join(' ') || ''}`.toLowerCase().includes(search.trim().toLowerCase())
   const show = (section) => !['Live', 'Upcoming', 'Completed'].includes(filter) || filter === section
   const fixtures = (upcoming || []).filter(visible)
-  const results = completed.filter(visible)
-  const live = { name: 'IND vs AUS, T20 International', venue: 'Wankhede Stadium, Mumbai', type: 't20i' }
+  const liveNow = current.filter((m) => m.matchStarted && !m.matchEnded && visible(m))
+  const results = current.filter((m) => m.matchEnded && visible(m))
+  const card = (m) => (
+    <article key={m.id}>
+      <p className="muted">{m.name}</p>
+      <div className="duel">
+        <Team name={m.teams?.[0] || 'TBC'} info={m.teamInfo} />
+        <small>vs</small>
+        <Team name={m.teams?.[1] || 'TBC'} info={m.teamInfo} />
+      </div>
+      {m.score?.map((x) => <p key={x.inning}><small>{x.inning}</small><br /><b>{x.r}/{x.w}</b> ({x.o})</p>)}
+      <b className="win">{m.status}</b>
+    </article>
+  )
+  const demo = { name: 'India vs Australia T20', venue: 'Gros Islet', type: 't20i' }
 
   return (
     <>
@@ -79,18 +98,18 @@ export default function Matches() {
         <p className="muted">Find live, upcoming and completed cricket fixtures.</p>
         <input className="search" type="search" value={search} onChange={(e) => setSearch(e.target.value)}
           placeholder="Search teams, tournaments, or venues…" aria-label="Search matches" />
-        <div className="actions">
+        <div className="actions filters">
           {filters.map((f) => (
             <button key={f} className={f === filter ? 'btn' : 'btn ghost'} onClick={() => setFilter(f)}>{f}</button>
           ))}
         </div>
 
-        {show('Live') && visible(live) && (
-          <section className="featured">
-            <p><b>● LIVE</b> Demo match (sample), Wankhede Stadium, Mumbai</p>
-            <h2>🇮🇳 IND 186/4 <small>vs</small> AUS 🇦🇺</h2>
-            <p>18.2 overs. AUS total 197, IND need 12 runs off 10 balls.</p>
-            <Link className="btn" to="/match/demo">View Match Center →</Link>
+        {show('Live') && (
+          <section>
+            <h3>Live Now</h3>
+            {visible(demo) && <LiveScore />}
+            {liveError && <p className="error" role="alert">{liveError}</p>}
+            <div className="grid">{liveNow.map(card)}</div>
           </section>
         )}
 
@@ -111,7 +130,7 @@ export default function Matches() {
               {fixtures.slice(0, showAll ? undefined : 6).map((m) => (
                 <article key={m.id}>
                   <p className="muted">{m.name}</p>
-                  <div className="row">
+                  <div className="duel">
                     <Team name={m.teams?.[0] || 'TBC'} info={m.teamInfo} />
                     <small>vs</small>
                     <Team name={m.teams?.[1] || 'TBC'} info={m.teamInfo} />
@@ -127,16 +146,8 @@ export default function Matches() {
 
         {show('Completed') && results.length > 0 && (
           <section>
-            <h3>Recently Completed (sample)</h3>
-            <div className="grid">
-              {results.map((m) => (
-                <article key={m.id}>
-                  <p>{m.name}, {m.venue}</p>
-                  <h3>{m.score}</h3>
-                  <b className="win">{m.result}</b>
-                </article>
-              ))}
-            </div>
+            <h3>Recently Completed</h3>
+            <div className="grid">{results.map(card)}</div>
           </section>
         )}
       </main>

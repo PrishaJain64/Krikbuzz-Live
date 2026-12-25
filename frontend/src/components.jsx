@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from './context'
 import { post } from './api'
+import useMatchFeed from './useMatchFeed'
+import { liveState } from './LiveScore'
+import { overs } from './stats'
 
 export function Logo() {
   const { theme } = useApp()
@@ -33,12 +36,19 @@ export function Field({ label, type = 'text', ...props }) {
   )
 }
 
+function LivePill() {
+  const s = liveState(useMatchFeed('demo').balls)
+  return (
+    <p className="pill"><b>● LIVE</b> {s ? `${s.team} ${s.last.score}/${s.last.wickets} (${overs(s.last.legal_balls)}) vs ${s.other}` : 'IND vs AUS'}</p>
+  )
+}
+
 export function AuthLayout({ headline, blurb, title, intro, children }) {
   return (
     <main className="auth">
       <div className="card">
         <aside>
-          <p className="pill"><b>● LIVE</b> IND vs AUS</p>
+          <LivePill />
           <div><h2>{headline}</h2><p>{blurb}</p></div>
         </aside>
         <section>

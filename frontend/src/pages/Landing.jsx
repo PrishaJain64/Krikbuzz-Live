@@ -1,73 +1,73 @@
 import { Link } from 'react-router-dom'
 import { Logo, ThemeToggle } from '../components'
 import { useApp } from '../context'
+import LiveScore from '../LiveScore'
 
+const chips = (list) => <div className="balls">{list.map((x) => <i key={x} data-b={x}>{x}</i>)}</div>
 const features = [
-  ['Ball-by-Ball Live Updates', 'Low-latency commentary for every delivery.'],
-  ['Predict the Next Over', 'Call the dots, boundaries and wickets.'],
-  ['Compete on Leaderboards', 'Earn XP and climb past other fans.'],
-  ['Chat with Cricket Fans', 'React together in live fan rooms.'],
-  ['AI-Powered Match Insights', 'Ask how the chase is likely to go.'],
+  ['((•))', 'Ball-by-Ball Live Updates', 'Ultra-low latency sub-second commentary', <div className="radar">🏏</div>],
+  ['↗', 'Predict the Next Over', '', <div className="mini"><small>Over Predictor</small>{chips(['1', '2', '4', '6', 'W', 'Dot'])}</div>],
+  ['🏅', 'Compete on Leaderboards', '', <div className="mini">1 Fan — 198 XP<br />2 Junior — 39 XP<br />3 Bavior — 30 XP 🏆</div>],
+  ['💬', 'Chat with Cricket Fans', 'Live fan room reactions', <div className="mini">Who wins from here? 😄😂<br />👍 57 👎 23</div>],
+  ['✨', 'AI-Powered Match Insights', 'Ask anything about the match', <div className="mini">What is India’s win probability if Bumrah bowls the 19th? <b>AI: 79.4%</b></div>],
 ]
 const steps = [
-  ['Watch', 'Follow the live match.'], ['Predict', 'Guess the outcome ball by ball.'],
-  ['Compete', 'Climb the leaderboards.'], ['Interact', 'Join fan chat arenas.'],
+  ['Watch', 'Live HD multi-angle player feeds'], ['Predict', 'Guess the outcome ball-by-ball'],
+  ['Compete', 'Climb global & local leaderboards'], ['Interact', 'Join live fan audio & chat arenas'],
 ]
+const columns = {
+  Platform: ['Dashboard', 'Live Streams', 'Get Stories'], Matches: ['Match Live', 'Live Over'],
+  Company: ['About', 'Blog', 'Careers'], Legal: ['Legal Policy', 'Privacy Policy'],
+}
 
 export default function Landing() {
   const { user, signOut } = useApp()
-  // Match centre is not built yet, so these lead to sign-up or the score card
-  const watch = user ? '#live' : '/signup'
-  const Cta = ({ children }) =>
-    user ? <a className="btn" href={watch}>{children}</a> : <Link className="btn" to={watch}>{children}</Link>
-
   return (
-    <>
+    <div className="landing">
       <header className="nav">
         <Logo />
-        <nav><a href="#top">Home</a><Link to={user ? "/matches" : "/login"}>Matches</Link><a href="#live">Live Center</a><a href="#features">Features</a><a href="#how">How it works</a></nav>
+        <nav>
+          <a href="#top" aria-current="page">Home</a><Link to="/matches">Matches</Link>
+          <a href="#features">Predictions</a><a href="#features">Leaderboard</a>
+          <a href="#live">Live Center</a><a href="#how">News</a>
+        </nav>
         <div className="actions">
           <ThemeToggle />
-          {user ? (
-            <><span>Hi, {user.name}</span><button className="btn ghost" onClick={signOut}>Log out</button></>
-          ) : (
-            <><Link className="btn ghost" to="/login">Login</Link><Link className="btn" to="/signup">Sign Up</Link></>
-          )}
+          {user ? <button className="btn ghost" onClick={signOut}>Log out</button>
+            : <><Link className="btn ghost" to="/login">Login</Link><Link className="btn" to="/signup">Sign Up</Link></>}
         </div>
       </header>
 
       <div className="hero" id="top">
-        <p className="pill">● The future of cricket broadcasting</p>
+        <p className="pill"><b>●</b> THE FUTURE OF CRICKET BROADCASTING</p>
         <h1>EVERY BALL.<br />EVERY MOMENT. LIVE.</h1>
-        <p>Ball-by-ball updates, over predictions, AI match insights and live fan arenas.</p>
-        <div className="actions"><Cta>▶ Watch Live</Cta><a className="btn ghost" href="#features">Explore</a></div>
+        <p>Experience ultra-low-latency ball-by-ball telemetry, real-time over predictions, AI match insights, and live fan arenas.</p>
+        <div className="actions"><Link className="btn" to="/matches">▶ Watch Live</Link><Link className="btn ghost" to="/matches">Explore Matches</Link></div>
       </div>
 
       <main className="wrap">
-        <section className="score" id="live">
-          <p><b className="live">● LIVE</b> T20 International, Wankhede Stadium, Mumbai (sample)</p>
-          <div className="row">
-            <h3>🇮🇳 IND 186/4 <small>(18.2 ov)</small></h3>
-            <h3>AUS 🇦🇺</h3>
-          </div>
-          <div className="row">
-            <p>CRR 10.14<br />Kohli 68* (43), Hardik 18* (9)</p>
-            <p>Target 198<br />Need 12 in 10 balls</p>
-          </div>
-          <div className="balls">{['1', '4', 'W', '6', '2', '1'].map((b, i) => <i key={i} data-b={b}>{b}</i>)}</div>
-        </section>
-
+        <LiveScore />
         <section id="features">
+          <p className="eyebrow">ENGINEERED FOR THE ULTIMATE FAN EXPERIENCE</p>
           <h2>Everything You Need to Follow the Game</h2>
-          <div className="grid">{features.map(([t, d]) => <article key={t}><h3>{t}</h3><p>{d}</p></article>)}</div>
+          <div className="features">
+            {features.map(([icon, title, text, art]) => (
+              <article key={title}><span className="icon">{icon}</span><h3>{title}</h3><p>{text}</p>{art}</article>
+            ))}
+          </div>
         </section>
-
         <section id="how">
+          <p className="eyebrow">HOW IT WORKS</p>
           <h2>4 Steps to Cricket Glory</h2>
-          <ol className="grid">{steps.map(([t, d], i) => <li key={t}><b>0{i + 1}</b><h3>{t}</h3><p>{d}</p></li>)}</ol>
+          <ol className="steps">{steps.map(([t, d], i) => <li key={t}><span className="icon">0{i + 1}.</span><h3>{t}</h3><p>{d}</p></li>)}</ol>
         </section>
       </main>
-      <footer><Logo /><p>© 2026 Krikbuzz Live</p></footer>
-    </>
+
+      <footer>
+        <div><Logo /><small>Copyright © 2026 Krikbuzz Live</small></div>
+        {Object.entries(columns).map(([h, items]) => <div key={h}><b>{h}</b>{items.map((x) => <small key={x}>{x}</small>)}</div>)}
+        <div><b>Stay Updated</b><input className="search" placeholder="Email newsletter" aria-label="Email newsletter" /><span>𝕏 ◎ ▶ 👾</span></div>
+      </footer>
+    </div>
   )
 }
