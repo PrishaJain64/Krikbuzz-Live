@@ -17,6 +17,10 @@ from app.models.match import Match
 from app.schemas.prediction import PredictionRequest
 from app.services.prediction_service import submit_prediction
 
+from sqlalchemy import func
+from app.models.prediction import Prediction
+from app.schemas.leaderboard import LeaderboardEntry, LeaderboardResponse
+
 router = APIRouter(prefix="/api/matches", tags=["Matches"])
 
 CACHE_SECONDS = 4 * 60 * 60  # the free plan has a small daily request limit
@@ -130,3 +134,49 @@ def simulate_match(match_id: str, admin: User = Depends(require_admin)):
         "match_id": match_id,
         "admin": admin.email,
     }
+
+
+@router.get("/{match_id}/leaderboard", response_model=LeaderboardResponse)
+def get_leaderboard(
+    match_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    match = db.query(Match).filter(Match.id == match_id).first()
+
+    if match is None:
+        raise HTTPException(status_code=404, detail="Match not found")
+
+    results = (
+        db.query(
+            User.id.label("user_id"),
+            User.name.label("name"),
+            func.sum(Prediction.points).label("points"),
+        )
+        .join(Prediction, Prediction.user_id == User.id)
+        .filter(
+            Prediction.match_id == match_id,
+            Prediction.status == "scored",
+        )
+        .group_by(User.id, User.name)
+        .order_by(
+            func.sum(Prediction.points).desc(),
+            User.id.asc(),
+        )
+        .all()
+    )
+
+    leaderboard = [
+        LeaderboardEntry(
+            rank=index,
+            user_id=result.user_id,
+            name=result.name,
+            points=result.points,
+        )
+        for index, result in enumerate(results, start=1)
+    ]
+
+    return LeaderboardResponse(
+        match_id=match_id,
+        leaderboard=leaderboard,
+    )
