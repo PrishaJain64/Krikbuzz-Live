@@ -34,3 +34,8 @@ class TokenResponse(BaseModel):
 
     token: str
     user: UserResponse
+
+
+class GoogleLoginRequest(BaseModel):
+
+    credential: str

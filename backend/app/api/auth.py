@@ -1,7 +1,14 @@
 
+import secrets
+
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
+from sqlalchemy import func
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import (
     hash_password,
@@ -14,6 +21,7 @@ from app.models.user import User
 from app.schemas.auth import (
     SignupRequest,
     LoginRequest,
+    GoogleLoginRequest,
     TokenResponse,
     UserResponse
 )
@@ -91,5 +99,58 @@ def login(
 
     return {
         "token": token,
+        "user": user
+    }
+
+
+@router.post("/google", response_model=TokenResponse)
+def google_login(
+    data: GoogleLoginRequest,
+    db: Session = Depends(get_db)
+):
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(503, "GOOGLE_CLIENT_ID is not set on the server")
+
+    try:
+        # Checks the signature, expiry, issuer and that the token is for this app
+        claims = id_token.verify_oauth2_token(
+            data.credential,
+            google_requests.Request(),
+            settings.GOOGLE_CLIENT_ID
+        )
+    except GoogleAuthError:
+        raise HTTPException(401, "Google sign-in failed")
+    except ValueError:
+        raise HTTPException(401, "Invalid Google token")
+
+    email = claims.get("email", "")
+
+    # Google is only authoritative for Gmail and Workspace addresses
+    if not claims.get("email_verified") or not (
+        email.endswith("@gmail.com") or claims.get("hd")
+    ):
+        raise HTTPException(
+            403,
+            "Use a Gmail or Google Workspace account, or sign up with a password"
+        )
+
+    user = db.query(User).filter(
+        func.lower(User.email) == email.lower()
+    ).first()
+
+    if not user:
+        user = User(
+            name=(claims.get("name") or email.split("@")[0])[:100],
+            email=email,
+            # The column is required, so store an unguessable password
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            role="fan"
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    return {
+        "token": create_access_token(user.id),
         "user": user
     }

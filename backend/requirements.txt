@@ -13,3 +13,6 @@ pwdlib[argon2]
 
 redis
 python-multipart
+
+google-auth
+requests

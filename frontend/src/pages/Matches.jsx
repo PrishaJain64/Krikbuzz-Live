@@ -90,6 +90,7 @@ export default function Matches() {
             <p><b>● LIVE</b> Demo match (sample), Wankhede Stadium, Mumbai</p>
             <h2>🇮🇳 IND 186/4 <small>vs</small> AUS 🇦🇺</h2>
             <p>18.2 overs. AUS total 197, IND need 12 runs off 10 balls.</p>
+            <Link className="btn" to="/match/demo">View Match Center →</Link>
           </section>
         )}
 

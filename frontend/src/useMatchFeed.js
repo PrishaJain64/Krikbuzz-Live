@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react'
+
+export default function useMatchFeed(matchId) {
+  const [balls, setBalls] = useState([])
+  const [status, setStatus] = useState('Connecting…')
+
+  useEffect(() => {
+    let socket, timer, closed = false, lastSeq = 0
+    setBalls([])
+
+    function connect() {
+      const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
+      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${matchId}&since=${lastSeq}`)
+      socket.onopen = () => setStatus('Connected')
+      socket.onmessage = (event) => {
+        const message = JSON.parse(event.data)
+        if (message.type === 'match_reset') {
+          lastSeq = 0
+          setBalls([])
+        } else if (message.type === 'ball' && message.seq > lastSeq) {
+          lastSeq = message.seq
+          setBalls((all) => [...all, message])
+        }
+      }
+      socket.onclose = (event) => {
+        if (closed) return
+        // 1008: the server does not know this match
+        if (event.code === 1008) return setStatus('Match not available')
+        setStatus('Reconnecting…')
+        timer = setTimeout(connect, 2000)
+      }
+    }
+
+    connect()
+    return () => { closed = true; clearTimeout(timer); socket.close() }
+  }, [matchId])
+
+  return { balls, status }
+}
