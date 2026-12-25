@@ -32,6 +32,10 @@ from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.chat_rate_limiter import check_chat_rate_limit
 from app.services.chat_moderation import moderate_chat_message
 
+from app.schemas.ask_match import AskMatchRequest, AskMatchResponse
+from app.services.ask_match_service import answer_question
+from app.services.groq_match_analyst import analyse_match
+
 router = APIRouter(prefix="/api/matches", tags=["Matches"])
 
 CACHE_SECONDS = 4 * 60 * 60  # the free plan has a small daily request limit
@@ -450,5 +454,34 @@ def get_commentary(
             for row in results
         ],
     }
+
+
+
+@router.post("/{match_id}/ask", response_model=AskMatchResponse)
+async def ask_match(
+    match_id: str,
+    data: AskMatchRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    match = db.query(Match).filter(
+        Match.id == match_id
+    ).first()
+
+    if match is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Match not found",
+        )
+
+    answer = await answer_question(
+        db=db,
+        match=match,
+        question=data.question,
+    )
+
+    return {"answer": answer}
+
+
 
 logger = logging.getLogger(__name__)
