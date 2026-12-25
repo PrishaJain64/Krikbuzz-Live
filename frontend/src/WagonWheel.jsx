@@ -31,6 +31,17 @@ export default function WagonWheel({ balls, name }) {
             </g>
           )
         })}
+        {shots.length > 0 && (() => {
+          const b = shots.at(-1)
+          return (
+            <g>
+              <rect x="70" y="232" width="180" height="24" rx="5" fill="#0b1620dd" />
+              <text x="160" y="248" fill="#fff" fontSize="11" textAnchor="middle">
+                {b.batter} · {b.over_index}.{b.ball_in_over} · {b.batter_runs} run{b.batter_runs > 1 ? 's' : ''}
+              </text>
+            </g>
+          )
+        })()}
       </svg>
       <small>Shot directions are illustrative.</small>
     </section>

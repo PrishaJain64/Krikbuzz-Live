@@ -28,7 +28,7 @@ export default function Landing() {
         <Logo />
         <nav>
           <a href="#top" aria-current="page">Home</a><Link to="/matches">Matches</Link>
-          <a href="#features">Predictions</a><a href="#features">Leaderboard</a>
+          <Link to="/match/demo/predictions">Predictions</Link><Link to="/match/demo/leaderboard">Leaderboard</Link>
           <a href="#live">Live Center</a><a href="#how">News</a>
         </nav>
         <div className="actions">

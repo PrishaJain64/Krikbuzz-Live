@@ -17,7 +17,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/matches" element={<Matches />} />
-        <Route path="/match/demo" element={<MatchCentre />} />
+        <Route path="/match/demo/:tab?" element={<MatchCentre />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

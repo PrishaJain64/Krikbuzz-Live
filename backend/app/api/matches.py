@@ -17,8 +17,11 @@ from app.models.match import Match
 from app.schemas.prediction import PredictionRequest
 from app.services.prediction_service import submit_prediction
 
-from sqlalchemy import func
+from sqlalchemy import case, func
+from app.engine.replay import replay_engine
+from app.models.ball import Ball
 from app.models.prediction import Prediction
+from app.models.prediction_window import PredictionWindow
 from app.schemas.leaderboard import LeaderboardEntry, LeaderboardResponse
 
 router = APIRouter(prefix="/api/matches", tags=["Matches"])
@@ -127,6 +130,93 @@ def create_prediction(
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error))
 
+def next_window(db: Session, match: Match):
+    """The over after the one being replayed, if it still takes predictions."""
+
+    query = (
+        db.query(PredictionWindow)
+        .filter(
+            PredictionWindow.match_id == match.id,
+            PredictionWindow.game_no == match.current_game_no,
+        )
+        .order_by(PredictionWindow.innings, PredictionWindow.over_index)
+    )
+    ball = replay_engine.current_ball
+
+    if ball is None or ball["game_no"] != match.current_game_no:
+        return query.filter(PredictionWindow.status == "open").first()
+
+    # Only the very next over: a restart can leave later windows open
+    window = next(
+        (w for w in query.all()
+         if (w.innings, w.over_index) > (ball["innings"], ball["over_index"])),
+        None,
+    )
+    return window if window and window.status == "open" else None
+
+
+@router.get("/{match_id}/predictions/me")
+def my_predictions(
+    match_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    match = db.query(Match).filter(Match.id == match_id).first()
+
+    if match is None:
+        raise HTTPException(status_code=404, detail="Match not found")
+
+    mine = db.query(Prediction).filter(
+        Prediction.match_id == match_id,
+        Prediction.user_id == current_user.id,
+    )
+    window = next_window(db, match)
+    current = None
+
+    if window:
+        over = dict(
+            game_no=window.game_no,
+            innings=window.innings,
+            over_index=window.over_index,
+        )
+        picked = mine.filter_by(**over).first()
+        current = {
+            "innings": window.innings,
+            "over": window.over_index,
+            "entries": db.query(Prediction).filter_by(match_id=match_id, **over).count(),
+            "my_bucket": picked.bucket if picked else None,
+        }
+
+    history = []
+
+    for p in mine.order_by(Prediction.id.desc()).limit(20):
+        bowler = None
+
+        # Name the bowler only once the over is over, so nothing is revealed early
+        if p.status == "scored":
+            bowler = (
+                db.query(Ball.bowler)
+                .filter_by(match_id=match_id, game_no=p.game_no,
+                           innings=p.innings, over_index=p.over_index)
+                .order_by(Ball.seq)
+                .limit(1)
+                .scalar()
+            )
+
+        history.append({
+            "id": p.id,
+            "innings": p.innings,
+            "over": p.over_index,
+            "bucket": p.bucket,
+            "status": p.status,
+            "actual_runs": p.actual_runs,
+            "points": p.points,
+            "bowler": bowler,
+        })
+
+    return {"window": current, "history": history}
+
+
 @router.post("/{match_id}/simulate")
 def simulate_match(match_id: str, admin: User = Depends(require_admin)):
     return {
@@ -152,6 +242,8 @@ def get_leaderboard(
             User.id.label("user_id"),
             User.name.label("name"),
             func.sum(Prediction.points).label("points"),
+            func.count(Prediction.id).label("played"),
+            func.sum(case((Prediction.points == 10, 1), else_=0)).label("correct"),
         )
         .join(Prediction, Prediction.user_id == User.id)
         .filter(
@@ -166,12 +258,38 @@ def get_leaderboard(
         .all()
     )
 
+    # Compare with the standings before the most recently scored over
+    scored = db.query(Prediction).filter(
+        Prediction.match_id == match_id,
+        Prediction.status == "scored",
+    )
+    latest = scored.order_by(Prediction.scored_at.desc(), Prediction.id.desc()).first()
+    last_points = {}
+
+    if latest:
+        for p in scored.filter(
+            Prediction.game_no == latest.game_no,
+            Prediction.innings == latest.innings,
+            Prediction.over_index == latest.over_index,
+        ):
+            last_points[p.user_id] = p.points
+
+    before = sorted(
+        (r for r in results if r.played > (r.user_id in last_points)),
+        key=lambda r: (-(r.points - last_points.get(r.user_id, 0)), r.user_id),
+    )
+    old_rank = {r.user_id: index for index, r in enumerate(before, start=1)}
+
     leaderboard = [
         LeaderboardEntry(
             rank=index,
             user_id=result.user_id,
             name=result.name,
             points=result.points,
+            correct=result.correct,
+            played=result.played,
+            last_points=last_points.get(result.user_id),
+            movement=old_rank.get(result.user_id, index) - index,
         )
         for index, result in enumerate(results, start=1)
     ]

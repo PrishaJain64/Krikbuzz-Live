@@ -6,8 +6,12 @@ class LeaderboardEntry(BaseModel):
     user_id: int
     name: str
     points: int
+    correct: int
+    played: int
+    last_points: int | None = None
+    movement: int = 0
 
 
 class LeaderboardResponse(BaseModel):
     match_id: str
-    leaderboard: list[LeaderboardEntry]
+    leaderboard: list[LeaderboardEntry]

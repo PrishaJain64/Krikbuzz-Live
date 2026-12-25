@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from './context'
+import { Avatar } from './art'
 import { post } from './api'
 import useMatchFeed from './useMatchFeed'
 import { liveState } from './LiveScore'
@@ -17,6 +18,23 @@ export function ThemeToggle() {
     <button type="button" className="btn ghost" onClick={toggleTheme}>
       {theme === 'dark' ? '☀ Light' : '☾ Dark'}
     </button>
+  )
+}
+
+// Phone header: account and navigation behind the avatar
+export function UserMenu() {
+  const { user, signOut } = useApp()
+  return (
+    <details className="menu">
+      <summary aria-label="Account menu"><Avatar id={user.id} /></summary>
+      <div>
+        <b>{user.name}</b>
+        <Link to="/">Home</Link>
+        <Link to="/matches">Matches</Link>
+        <ThemeToggle />
+        <button type="button" className="btn ghost" onClick={signOut}>Log out</button>
+      </div>
+    </details>
   )
 }
 
@@ -89,7 +107,8 @@ export function Google({ text }) {
       box.current.replaceChildren()
       window.google.accounts.id.renderButton(box.current, {
         theme: theme === 'dark' ? 'filled_black' : 'outline',
-        size: 'large', text: 'continue_with', width: 300,
+        size: 'large', text: 'continue_with',
+        width: Math.min(300, box.current.clientWidth),
       })
     }
 
