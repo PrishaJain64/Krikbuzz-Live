@@ -7,6 +7,7 @@ from app.models.ball import Ball
 from sqlalchemy import func
 
 from app.models.match import Match
+from app.models.prediction_window import PredictionWindow
 from app.services.prediction_lifecycle import (
     prepare_prediction_window,
     start_prediction_over,
@@ -110,6 +111,29 @@ def get_current_game_no():
         return match.current_game_no
     finally:
         db.close()
+
+def get_last_scored_over(game_no):
+    """(innings, over_index) of the furthest over already scored, if any."""
+
+    db = SessionLocal()
+    try:
+        row = (
+            db.query(PredictionWindow.innings, PredictionWindow.over_index)
+            .filter(
+                PredictionWindow.match_id == MATCH_ID,
+                PredictionWindow.game_no == game_no,
+                PredictionWindow.status == "scored",
+            )
+            .order_by(
+                PredictionWindow.innings.desc(),
+                PredictionWindow.over_index.desc(),
+            )
+            .first()
+        )
+        return tuple(row) if row else None
+    finally:
+        db.close()
+
 
 def create_next_replay_cycle():
     """Create a new replay cycle using the original match deliveries."""
@@ -235,6 +259,18 @@ class ReplayEngine:
                 )
 
                 groups = group_deliveries_by_over(deliveries)
+
+                # After a restart, carry on from the last scored over instead
+                # of replaying overs that no longer take predictions.
+                scored = await asyncio.to_thread(get_last_scored_over, game_no)
+
+                if scored:
+                    done = [d for d in deliveries
+                            if (d["innings"], d["over_index"]) <= scored]
+                    groups = [g for g in groups
+                              if (g[0]["innings"], g[0]["over_index"]) > scored]
+                    self.current_ball = done[-1]
+                    self.current_seq = done[-1]["seq"]
 
                 for index, over_deliveries in enumerate(groups):
                     first = over_deliveries[0]

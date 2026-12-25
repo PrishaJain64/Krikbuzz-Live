@@ -19,7 +19,8 @@ export default function useMatchFeed(matchId) {
           setBalls([])
         } else if (message.type === 'ball' && message.seq > lastSeq) {
           lastSeq = message.seq
-          setBalls((all) => [...all, message])
+          // A ball from a new replay replaces the old one, even if the reset was missed
+          setBalls((all) => (all[0] && all[0].game_no !== message.game_no ? [message] : [...all, message]))
         }
       }
       socket.onclose = (event) => {

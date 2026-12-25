@@ -1,8 +1,9 @@
 import json
 import time
+import logging
 from datetime import datetime, timezone
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request as UrlRequest, urlopen
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -17,12 +18,18 @@ from app.models.match import Match
 from app.schemas.prediction import PredictionRequest
 from app.services.prediction_service import submit_prediction
 
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func
 from app.engine.replay import replay_engine
 from app.models.ball import Ball
 from app.models.prediction import Prediction
 from app.models.prediction_window import PredictionWindow
 from app.schemas.leaderboard import LeaderboardEntry, LeaderboardResponse
+
+from fastapi import Request
+from app.models.chat import ChatMessage
+from app.schemas.chat import ChatRequest, ChatResponse
+from app.services.chat_rate_limiter import check_chat_rate_limit
+from app.services.chat_moderation import moderate_chat_message
 
 router = APIRouter(prefix="/api/matches", tags=["Matches"])
 
@@ -32,7 +39,7 @@ _cache = {"expires": 0.0, "matches": []}
 
 def fetch_page(offset: int, path: str = "matches") -> list:
     query = urlencode({"apikey": settings.CRICKET_API_KEY, "offset": offset})
-    request = Request(
+    request = UrlRequest(
         f"https://api.cricapi.com/v1/{path}?{query}",
         headers={"User-Agent": "krikbuzz-live"},
     )
@@ -237,22 +244,25 @@ def get_leaderboard(
     if match is None:
         raise HTTPException(status_code=404, detail="Match not found")
 
+    total_points = func.coalesce(func.sum(Prediction.points), 0)
+
+    # Every registered user is ranked, with 0 points until an over is scored
     results = (
         db.query(
             User.id.label("user_id"),
             User.name.label("name"),
-            func.sum(Prediction.points).label("points"),
+            total_points.label("points"),
             func.count(Prediction.id).label("played"),
             func.sum(case((Prediction.points == 10, 1), else_=0)).label("correct"),
         )
-        .join(Prediction, Prediction.user_id == User.id)
-        .filter(
+        .outerjoin(Prediction, and_(
+            Prediction.user_id == User.id,
             Prediction.match_id == match_id,
             Prediction.status == "scored",
-        )
+        ))
         .group_by(User.id, User.name)
         .order_by(
-            func.sum(Prediction.points).desc(),
+            total_points.desc(),
             User.id.asc(),
         )
         .all()
@@ -275,7 +285,7 @@ def get_leaderboard(
             last_points[p.user_id] = p.points
 
     before = sorted(
-        (r for r in results if r.played > (r.user_id in last_points)),
+        results,
         key=lambda r: (-(r.points - last_points.get(r.user_id, 0)), r.user_id),
     )
     old_rank = {r.user_id: index for index, r in enumerate(before, start=1)}
@@ -298,3 +308,80 @@ def get_leaderboard(
         match_id=match_id,
         leaderboard=leaderboard,
     )
+
+
+@router.post("/{match_id}/chat", response_model=ChatResponse, status_code=201)
+async def send_chat_message(
+    match_id: str,
+    data: ChatRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # 1. Verify match exists.
+    match = db.query(Match).filter(Match.id == match_id).first()
+
+    if match is None:
+        raise HTTPException(status_code=404, detail="Match not found")
+
+    # 2. Check Redis rate limit.
+    allowed = await check_chat_rate_limit(current_user.id, match_id)
+
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Maximum 5 messages allowed in 10 seconds",
+        )
+
+    # 3. Run word-list and LLM moderation.
+    try:
+        approved = await moderate_chat_message(data.text)
+    except Exception:
+        logger.exception("Chat moderation failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Chat moderation is temporarily unavailable",
+        )
+
+    if not approved:
+        raise HTTPException(
+            status_code=422,
+            detail="Message rejected by chat moderation",
+        )
+
+    # 4. Save approved message.
+    message = ChatMessage(
+        match_id=match_id,
+        user_id=current_user.id,
+        text=data.text,
+        moderation_status="approved",
+    )
+
+    db.add(message)
+    db.commit()
+    db.refresh(message)
+
+    # 5. Publish through Redis Pub/Sub.
+    event = {
+        "type": "chat",
+        "id": message.id,
+        "match_id": match_id,
+        "user_id": current_user.id,
+        "name": current_user.name,
+        "text": message.text,
+    }
+
+    redis_bus = request.app.state.redis_bus
+    await redis_bus.publish(event)
+
+    # 6. Return saved message.
+    return {
+        "id": message.id,
+        "match_id": match_id,
+        "user_id": current_user.id,
+        "name": current_user.name,
+        "text": message.text,
+        "moderation_status": message.moderation_status,
+    }
+
+logger = logging.getLogger(__name__)

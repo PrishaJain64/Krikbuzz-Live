@@ -4,7 +4,7 @@ import { getLeaderboard } from '../api'
 import { Avatar, Icon } from '../art'
 
 const SHOWN = 50
-const accuracy = (p) => `${((p.correct * 100) / p.played).toFixed(1)}%`
+const accuracy = (p) => (p.played ? `${((p.correct * 100) / p.played).toFixed(1)}%` : '–')
 
 export default function Leaderboard({ balls }) {
   const { token, user, signOut } = useApp()
@@ -45,19 +45,15 @@ export default function Leaderboard({ balls }) {
         </div>
         <div className="stats">
           <div className="panel"><Icon name="users" />
-            <p><small>Total participants</small><b>{players ? `${players.length} ${players.length === 1 ? 'fan' : 'fans'}` : '–'}</b></p></div>
+            <p><small>Total users</small><b>{players ? `${players.length} ${players.length === 1 ? 'user' : 'users'}` : '–'}</b></p></div>
           <div className="panel mine"><Icon name="trophy" />
-            <p><small>Your position</small><b>{me ? `#${me.rank} · ${me.points} PTS` : 'Not ranked yet'}</b>
+            <p><small>Your position</small><b>{me ? `#${me.rank} · ${me.points} PTS` : '–'}</b>
               {me?.last_points != null && <em>+{me.last_points} pts last over</em>}</p></div>
         </div>
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
       {!players && !error && <p className="panel muted">Loading leaderboard…</p>}
-      {players && !players.length && (
-        <p className="panel muted">No scores yet. Make a prediction and you will appear here once the over finishes.</p>
-      )}
-
       {players?.length > 0 && (
         <>
           <ol className="podium">

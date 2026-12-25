@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     CRICKET_API_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
 
+    GROQ_API_KEY: str
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore"

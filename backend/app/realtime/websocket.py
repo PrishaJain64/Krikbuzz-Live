@@ -29,12 +29,15 @@ async def match_websocket(
         try:
             # The connection lock is already held.
             current_seq = replay_engine.current_seq
+            current_ball = replay_engine.current_ball
 
+            # Catch up on the current replay only, never earlier cycles
             missed_deliveries = await asyncio.to_thread(
                 load_deliveries,
                 since,
                 current_seq,
-            )
+                current_ball["game_no"],
+            ) if current_ball else []
 
             for delivery in missed_deliveries:
                 if delivery["seq"] > state.last_seq:

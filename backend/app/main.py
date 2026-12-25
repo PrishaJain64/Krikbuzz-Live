@@ -21,6 +21,7 @@ async def lifespan(app: FastAPI):
 
     # Establish the Redis subscription before replay begins.
     await redis_bus.start()
+    app.state.redis_bus = redis_bus
 
     replay_task = asyncio.create_task(
         replay_engine.run(redis_bus.publish)
