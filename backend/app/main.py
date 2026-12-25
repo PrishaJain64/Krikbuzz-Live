@@ -59,3 +59,4 @@ def health_check():
 app.include_router(auth_router)
 app.include_router(matches_router)
 app.include_router(websocket_router)
+

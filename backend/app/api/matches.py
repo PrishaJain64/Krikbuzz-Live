@@ -24,6 +24,7 @@ from app.models.ball import Ball
 from app.models.prediction import Prediction
 from app.models.prediction_window import PredictionWindow
 from app.schemas.leaderboard import LeaderboardEntry, LeaderboardResponse
+from app.models.commentary import Commentary
 
 from fastapi import Request
 from app.models.chat import ChatMessage
@@ -382,6 +383,72 @@ async def send_chat_message(
         "name": current_user.name,
         "text": message.text,
         "moderation_status": message.moderation_status,
+    }
+
+@router.get("/{match_id}/commentary")
+def get_commentary(
+    match_id: str,
+    since: int = 0,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if since < 0:
+        raise HTTPException(
+            status_code=422,
+            detail="since must be non-negative",
+        )
+
+    if not 1 <= limit <= 100:
+        raise HTTPException(
+            status_code=422,
+            detail="limit must be between 1 and 100",
+        )
+
+    match = db.query(Match).filter(Match.id == match_id).first()
+
+    if match is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Match not found",
+        )
+
+    results = (
+        db.query(
+            Ball.seq,
+            Ball.innings,
+            Ball.over_index,
+            Commentary.text,
+        )
+        .join(
+            Commentary,
+            and_(
+                Commentary.match_id == Ball.match_id,
+                Commentary.source_seq == Ball.source_seq,
+            ),
+        )
+        .filter(
+            Ball.match_id == match_id,
+            Ball.game_no == match.current_game_no,
+            Ball.seq > since,
+        )
+        .order_by(Ball.seq.asc())
+        .limit(limit)
+        .all()
+    )
+
+    return {
+        "match_id": match_id,
+        "game_no": match.current_game_no,
+        "commentary": [
+            {
+                "seq": row.seq,
+                "innings": row.innings,
+                "over": row.over_index,
+                "text": row.text,
+            }
+            for row in results
+        ],
     }
 
 logger = logging.getLogger(__name__)

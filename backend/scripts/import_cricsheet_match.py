@@ -156,38 +156,31 @@ def import_match():
                     ball = Ball(
                         match_id=MATCH_ID,
                         game_no=1,
-                        seq=global_seq,
-                        innings=innings_number,
-
+                        seq=seq,
+                        source_seq=seq,
+                        innings=innings,
                         over_index=over_index,
-                        actual_delivery=str(
-                            delivery.get("actual_delivery", "")
-                        ) or None,
+                        actual_delivery=actual_delivery,
                         ball_in_over=ball_in_over,
-
-                        batter=delivery["batter"],
-                        non_striker=delivery["non_striker"],
-                        bowler=delivery["bowler"],
-
+                        batter=batter,
+                        non_striker=non_striker,
+                        bowler=bowler,
                         total_runs=total_runs,
                         batter_runs=batter_runs,
                         extras=extras,
                         extra_type=extra_type,
-                        extras_detail=extras_detail or None,
-
+                        extras_detail=extras_detail,
                         is_legal=is_legal,
-                        is_wicket=bool(wickets),
-                        player_out=first_wicket.get("player_out"),
-                        dismissal_type=first_wicket.get("kind"),
-                        fielders=fielders or None,
-                        wickets_detail=wickets or None,
-
+                        is_wicket=is_wicket,
+                        wickets_detail=wickets_detail,
+                        player_out=player_out,
+                        dismissal_type=dismissal_type,
+                        fielders=fielders,
                         cumulative_runs=cumulative_runs,
                         cumulative_wickets=cumulative_wickets,
                         cumulative_legal_balls=cumulative_legal_balls,
-
-                        crr=round(crr, 3),
-                        rrr=round(rrr, 3) if rrr is not None else None,
+                        crr=crr,
+                        rrr=rrr,
                     )
 
                     db.add(ball)

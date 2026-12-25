@@ -26,6 +26,7 @@ class Ball(Base):
 
     game_no: Mapped[int] = mapped_column(Integer, nullable=False)
     seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     innings: Mapped[int] = mapped_column(Integer, nullable=False)
 

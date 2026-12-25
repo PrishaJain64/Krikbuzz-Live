@@ -2,10 +2,10 @@
 import asyncio
 import logging
 
-from app.core.database import SessionLocal
-from app.models.ball import Ball
 from sqlalchemy import func
 
+from app.core.database import SessionLocal
+from app.models.ball import Ball
 from app.models.match import Match
 from app.models.prediction_window import PredictionWindow
 from app.services.prediction_lifecycle import (
@@ -13,6 +13,7 @@ from app.services.prediction_lifecycle import (
     start_prediction_over,
     process_completed_over,
 )
+from app.services.commentary_service import create_commentary
 
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ def serialize_ball(ball):
         "type": "ball",
         "match_id": ball.match_id,
         "seq": ball.seq,
+        "source_seq": ball.source_seq,
         "game_no": ball.game_no,
         "innings": ball.innings,
         "over_index": ball.over_index,
@@ -52,6 +54,7 @@ def serialize_ball(ball):
         "rrr": ball.rrr,
     }
 
+
 def same_over(first: dict, second: dict) -> bool:
     return (
         first["game_no"] == second["game_no"]
@@ -59,8 +62,10 @@ def same_over(first: dict, second: dict) -> bool:
         and first["over_index"] == second["over_index"]
     )
 
+
 def calculate_over_runs(deliveries: list[dict]) -> int:
     return sum(delivery["total_runs"] for delivery in deliveries)
+
 
 def group_deliveries_by_over(deliveries: list[dict]) -> list[list[dict]]:
     groups = []
@@ -73,10 +78,44 @@ def group_deliveries_by_over(deliveries: list[dict]) -> list[list[dict]]:
 
     return groups
 
+
 async def run_prediction_action(action, *args):
     await asyncio.to_thread(action, *args)
 
-def load_deliveries(since=0, upto=None,game_no=None):
+
+async def generate_and_publish_commentary(delivery, publish):
+    try:
+        text = await create_commentary(delivery)
+
+        if not text:
+            return
+
+        await publish({
+            "type": "commentary",
+            "match_id": delivery["match_id"],
+            "seq": delivery["seq"],
+            "source_seq": delivery["source_seq"],
+            "game_no": delivery["game_no"],
+            "innings": delivery["innings"],
+            "over_index": delivery["over_index"],
+            "actual_delivery": delivery["actual_delivery"],
+            "text": text,
+        })
+
+        logger.info(
+            "Commentary published for match %s, source_seq %s",
+            delivery["match_id"],
+            delivery["source_seq"],
+        )
+
+    except Exception:
+        logger.exception(
+            "Commentary generation failed for source_seq %s",
+            delivery.get("source_seq"),
+        )
+
+
+def load_deliveries(since=0, upto=None, game_no=None):
     """Load deliveries after a sequence number, optionally up to a limit."""
 
     db = SessionLocal()
@@ -102,6 +141,7 @@ def load_deliveries(since=0, upto=None,game_no=None):
     finally:
         db.close()
 
+
 def get_current_game_no():
     db = SessionLocal()
     try:
@@ -111,6 +151,7 @@ def get_current_game_no():
         return match.current_game_no
     finally:
         db.close()
+
 
 def get_last_scored_over(game_no):
     """(innings, over_index) of the furthest over already scored, if any."""
@@ -153,7 +194,6 @@ def create_next_replay_cycle():
 
         next_game_no = match.current_game_no + 1
 
-        # Avoid creating the same cycle twice.
         existing = (
             db.query(Ball)
             .filter(
@@ -168,7 +208,6 @@ def create_next_replay_cycle():
                 f"Replay cycle {next_game_no} already exists"
             )
 
-        # Always copy from the original imported match.
         original_balls = (
             db.query(Ball)
             .filter(
@@ -198,6 +237,9 @@ def create_next_replay_cycle():
 
             values["game_no"] = next_game_no
             values["seq"] = max_seq + index
+            values["source_seq"] = (
+                ball.source_seq if ball.source_seq is not None else ball.seq
+            )
 
             db.add(Ball(**values))
 
@@ -227,11 +269,10 @@ class ReplayEngine:
     def __init__(self):
         self.current_seq = 0
         self.current_ball = None
+        self.commentary_tasks = set()
 
     async def run(self, publish):
-        """
-        Replay saved deliveries and publish each event through Redis.
-        """
+        """Replay saved deliveries and publish each event through Redis."""
 
         logger.info("Krikbuzz replay engine started.")
 
@@ -260,22 +301,23 @@ class ReplayEngine:
 
                 groups = group_deliveries_by_over(deliveries)
 
-                # After a restart, carry on from the last scored over instead
-                # of replaying overs that no longer take predictions.
                 scored = await asyncio.to_thread(get_last_scored_over, game_no)
 
                 if scored:
-                    done = [d for d in deliveries
-                            if (d["innings"], d["over_index"]) <= scored]
-                    groups = [g for g in groups
-                              if (g[0]["innings"], g[0]["over_index"]) > scored]
+                    done = [
+                        d for d in deliveries
+                        if (d["innings"], d["over_index"]) <= scored
+                    ]
+                    groups = [
+                        g for g in groups
+                        if (g[0]["innings"], g[0]["over_index"]) > scored
+                    ]
                     self.current_ball = done[-1]
                     self.current_seq = done[-1]["seq"]
 
                 for index, over_deliveries in enumerate(groups):
                     first = over_deliveries[0]
 
-                    # Open the current over's prediction window.
                     await run_prediction_action(
                         prepare_prediction_window,
                         MATCH_ID,
@@ -284,7 +326,6 @@ class ReplayEngine:
                         first["over_index"],
                     )
 
-                    # Open the next over's window in advance.
                     if index + 1 < len(groups):
                         next_over = groups[index + 1][0]
 
@@ -296,12 +337,9 @@ class ReplayEngine:
                             next_over["over_index"],
                         )
 
-                    # Publish every delivery in this over.
                     for delivery_index, delivery in enumerate(over_deliveries):
                         await asyncio.sleep(BALL_INTERVAL)
 
-                        # Lock immediately before the first delivery.
-                        # This includes wides and no-balls.
                         if delivery_index == 0:
                             await run_prediction_action(
                                 start_prediction_over,
@@ -316,7 +354,17 @@ class ReplayEngine:
 
                         await publish(delivery)
 
-                    # Score predictions after the over finishes.
+                        # Generate commentary without blocking ball replay.
+                        task = asyncio.create_task(
+                            generate_and_publish_commentary(
+                                delivery,
+                                publish,
+                            )
+                        )
+
+                        self.commentary_tasks.add(task)
+                        task.add_done_callback(self.commentary_tasks.discard)
+
                     await run_prediction_action(
                         process_completed_over,
                         MATCH_ID,
@@ -326,8 +374,6 @@ class ReplayEngine:
                         calculate_over_runs(over_deliveries),
                     )
 
-                # Create the next replay cycle with globally
-                # increasing sequence numbers.
                 next_game_no = await asyncio.to_thread(
                     create_next_replay_cycle
                 )

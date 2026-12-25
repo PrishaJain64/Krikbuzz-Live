@@ -7,3 +7,4 @@ from app.models.prediction import Prediction
 from app.models.chat import ChatMessage
 from app.models.outbox import OutboxEvent
 from app.models.prediction_window import PredictionWindow
+from app.models.commentary import Commentary
