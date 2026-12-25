@@ -10,6 +10,12 @@ from app.api.dependencies import get_current_user, require_admin
 from app.core.config import settings
 from app.models.user import User
 
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.models.match import Match
+from app.schemas.prediction import PredictionRequest
+from app.services.prediction_service import submit_prediction
 
 router = APIRouter(prefix="/api/matches", tags=["Matches"])
 
@@ -74,6 +80,48 @@ def current_matches(user: User = Depends(get_current_user)):
 
     return _current["matches"]
 
+
+@router.post("/{match_id}/predictions", status_code=201)
+def create_prediction(
+    match_id: str,
+    data: PredictionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    match = db.query(Match).filter(Match.id == match_id).first()
+
+    if match is None:
+        raise HTTPException(status_code=404, detail="Match not found")
+
+    if data.innings not in (1, 2) or data.over < 0:
+        raise HTTPException(status_code=422, detail="Invalid innings or over")
+
+    try:
+        prediction = submit_prediction(
+            db=db,
+            user_id=current_user.id,
+            match_id=match_id,
+            game_no=match.current_game_no,
+            innings=data.innings,
+            over_index=data.over,
+            bucket=data.bucket,
+        )
+
+        return {
+            "message": "Prediction submitted successfully",
+            "prediction": {
+                "id": prediction.id,
+                "match_id": prediction.match_id,
+                "game_no": prediction.game_no,
+                "innings": prediction.innings,
+                "over": prediction.over_index,
+                "bucket": prediction.bucket,
+                "status": prediction.status,
+            },
+        }
+
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error))
 
 @router.post("/{match_id}/simulate")
 def simulate_match(match_id: str, admin: User = Depends(require_admin)):

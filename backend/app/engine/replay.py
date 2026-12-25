@@ -4,6 +4,14 @@ import logging
 
 from app.core.database import SessionLocal
 from app.models.ball import Ball
+from sqlalchemy import func
+
+from app.models.match import Match
+from app.services.prediction_lifecycle import (
+    prepare_prediction_window,
+    start_prediction_over,
+    process_completed_over,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -17,6 +25,7 @@ def serialize_ball(ball):
         "type": "ball",
         "match_id": ball.match_id,
         "seq": ball.seq,
+        "game_no": ball.game_no,
         "innings": ball.innings,
         "over_index": ball.over_index,
         "actual_delivery": ball.actual_delivery,
@@ -42,8 +51,31 @@ def serialize_ball(ball):
         "rrr": ball.rrr,
     }
 
+def same_over(first: dict, second: dict) -> bool:
+    return (
+        first["game_no"] == second["game_no"]
+        and first["innings"] == second["innings"]
+        and first["over_index"] == second["over_index"]
+    )
 
-def load_deliveries(since=0, upto=None):
+def calculate_over_runs(deliveries: list[dict]) -> int:
+    return sum(delivery["total_runs"] for delivery in deliveries)
+
+def group_deliveries_by_over(deliveries: list[dict]) -> list[list[dict]]:
+    groups = []
+
+    for delivery in deliveries:
+        if not groups or not same_over(groups[-1][0], delivery):
+            groups.append([])
+
+        groups[-1].append(delivery)
+
+    return groups
+
+async def run_prediction_action(action, *args):
+    await asyncio.to_thread(action, *args)
+
+def load_deliveries(since=0, upto=None,game_no=None):
     """Load deliveries after a sequence number, optionally up to a limit."""
 
     db = SessionLocal()
@@ -58,10 +90,110 @@ def load_deliveries(since=0, upto=None):
             .order_by(Ball.seq)
         )
 
+        if game_no is not None:
+            query = query.filter(Ball.game_no == game_no)
+
         if upto is not None:
             query = query.filter(Ball.seq <= upto)
 
         return [serialize_ball(ball) for ball in query.all()]
+
+    finally:
+        db.close()
+
+def get_current_game_no():
+    db = SessionLocal()
+    try:
+        match = db.query(Match).filter(Match.id == MATCH_ID).first()
+        if match is None:
+            raise ValueError("Demo match not found")
+        return match.current_game_no
+    finally:
+        db.close()
+
+def create_next_replay_cycle():
+    """Create a new replay cycle using the original match deliveries."""
+
+    db = SessionLocal()
+
+    try:
+        match = (
+            db.query(Match)
+            .filter(Match.id == MATCH_ID)
+            .with_for_update()
+            .first()
+        )
+
+        if match is None:
+            raise ValueError("Demo match not found")
+
+        next_game_no = match.current_game_no + 1
+
+        # Avoid creating the same cycle twice.
+        existing = (
+            db.query(Ball)
+            .filter(
+                Ball.match_id == MATCH_ID,
+                Ball.game_no == next_game_no,
+            )
+            .first()
+        )
+
+        if existing:
+            raise ValueError(
+                f"Replay cycle {next_game_no} already exists"
+            )
+
+        # Always copy from the original imported match.
+        original_balls = (
+            db.query(Ball)
+            .filter(
+                Ball.match_id == MATCH_ID,
+                Ball.game_no == 1,
+            )
+            .order_by(Ball.seq)
+            .all()
+        )
+
+        if not original_balls:
+            raise ValueError("No original deliveries found")
+
+        max_seq = (
+            db.query(func.max(Ball.seq))
+            .filter(Ball.match_id == MATCH_ID)
+            .scalar()
+            or 0
+        )
+
+        for index, ball in enumerate(original_balls, start=1):
+            values = {
+                column.name: getattr(ball, column.name)
+                for column in Ball.__table__.columns
+                if column.name != "id"
+            }
+
+            values["game_no"] = next_game_no
+            values["seq"] = max_seq + index
+
+            db.add(Ball(**values))
+
+        match.current_game_no = next_game_no
+
+        db.commit()
+
+        logger.info(
+            "Created replay cycle %s with %s deliveries. Sequence range: %s-%s",
+            next_game_no,
+            len(original_balls),
+            max_seq + 1,
+            max_seq + len(original_balls),
+        )
+
+        return next_game_no
+
+    except Exception:
+        db.rollback()
+        raise
 
     finally:
         db.close()
@@ -75,15 +207,21 @@ class ReplayEngine:
     async def run(self, publish):
         """
         Replay saved deliveries and publish each event through Redis.
-
-        `publish` is supplied by the RedisBus instance.
         """
 
         logger.info("Krikbuzz replay engine started.")
 
         while True:
             try:
-                deliveries = await asyncio.to_thread(load_deliveries)
+                game_no = await asyncio.to_thread(get_current_game_no)
+
+                deliveries = await asyncio.to_thread(
+                    load_deliveries,
+                    game_no=game_no,
+                )
+
+                if deliveries and self.current_seq == 0:
+                    self.current_seq = deliveries[0]["seq"] - 1
 
                 if not deliveries:
                     logger.warning("No demo deliveries found. Retrying...")
@@ -96,23 +234,72 @@ class ReplayEngine:
                     MATCH_ID,
                 )
 
-                for delivery in deliveries:
-                    await asyncio.sleep(BALL_INTERVAL)
+                groups = group_deliveries_by_over(deliveries)
 
-                    self.current_seq = delivery["seq"]
-                    self.current_ball = delivery
+                for index, over_deliveries in enumerate(groups):
+                    first = over_deliveries[0]
 
-                    # Publish the ball through Redis Pub/Sub.
-                    await publish(delivery)
+                    # Open the current over's prediction window.
+                    await run_prediction_action(
+                        prepare_prediction_window,
+                        MATCH_ID,
+                        game_no,
+                        first["innings"],
+                        first["over_index"],
+                    )
 
-                # The replay has finished. Reset the live state.
-                self.current_seq = 0
-                self.current_ball = None
+                    # Open the next over's window in advance.
+                    if index + 1 < len(groups):
+                        next_over = groups[index + 1][0]
 
-                # Notify subscribers that the replay is restarting.
+                        await run_prediction_action(
+                            prepare_prediction_window,
+                            MATCH_ID,
+                            game_no,
+                            next_over["innings"],
+                            next_over["over_index"],
+                        )
+
+                    # Publish every delivery in this over.
+                    for delivery_index, delivery in enumerate(over_deliveries):
+                        await asyncio.sleep(BALL_INTERVAL)
+
+                        # Lock immediately before the first delivery.
+                        # This includes wides and no-balls.
+                        if delivery_index == 0:
+                            await run_prediction_action(
+                                start_prediction_over,
+                                MATCH_ID,
+                                game_no,
+                                first["innings"],
+                                first["over_index"],
+                            )
+
+                        self.current_seq = delivery["seq"]
+                        self.current_ball = delivery
+
+                        await publish(delivery)
+
+                    # Score predictions after the over finishes.
+                    await run_prediction_action(
+                        process_completed_over,
+                        MATCH_ID,
+                        game_no,
+                        first["innings"],
+                        first["over_index"],
+                        calculate_over_runs(over_deliveries),
+                    )
+
+                # Create the next replay cycle with globally
+                # increasing sequence numbers.
+                next_game_no = await asyncio.to_thread(
+                    create_next_replay_cycle
+                )
+
                 await publish({
                     "type": "match_reset",
                     "match_id": MATCH_ID,
+                    "game_no": next_game_no,
                     "message": "Match replay restarting.",
                 })
 
@@ -123,9 +310,7 @@ class ReplayEngine:
                 raise
 
             except Exception:
-                logger.exception(
-                    "Replay engine encountered an error."
-                )
+                logger.exception("Replay engine encountered an error.")
                 await asyncio.sleep(5)
 
 

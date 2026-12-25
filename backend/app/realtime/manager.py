@@ -47,9 +47,6 @@ class ConnectionManager:
                     else:
                         await connection.send_json(message)
 
-                        if message.get("type") == "match_reset":
-                            state.last_seq = 0
-
             except Exception:
                 disconnected.append(connection)
 

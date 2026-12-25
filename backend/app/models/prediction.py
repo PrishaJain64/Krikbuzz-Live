@@ -24,8 +24,7 @@ class Prediction(Base):
             name="uq_user_prediction_over",
         ),
         CheckConstraint(
-            "bucket IN ('0-5', '6-10', '11-15', "
-            "'16-20', '21-25', '26+')",
+            "bucket IN ('0-5', '6-10', '11+')",
             name="check_prediction_bucket",
         ),
         CheckConstraint(

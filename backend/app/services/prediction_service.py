@@ -4,20 +4,12 @@ from sqlalchemy.orm import Session
 from app.models.prediction_window import PredictionWindow
 from datetime import datetime, timezone
 from app.models.prediction import Prediction
+from sqlalchemy.exc import IntegrityError
 
-PREDICTION_BUCKETS = [
-    "0-5",
-    "6-10",
-    "11-15",
-    "16-20",
-    "21-25",
-    "26+",
-]
+PREDICTION_BUCKETS = ["0-5", "6-10", "11+"]
 
 
 def get_bucket(total_runs: int) -> str:
-    """Convert total runs in an over into a prediction bucket."""
-
     if total_runs < 0:
         raise ValueError("Total runs cannot be negative")
 
@@ -25,14 +17,8 @@ def get_bucket(total_runs: int) -> str:
         return "0-5"
     elif total_runs <= 10:
         return "6-10"
-    elif total_runs <= 15:
-        return "11-15"
-    elif total_runs <= 20:
-        return "16-20"
-    elif total_runs <= 25:
-        return "21-25"
     else:
-        return "26+"
+        return "11+"
 
 
 def calculate_points(predicted_bucket: str, actual_bucket: str) -> int:
@@ -146,7 +132,7 @@ def score_over_predictions(
         .first()
     )
 
-    if window is None or window.status == "scored":
+    if window is None or window.status != "locked":
         return
 
     actual_bucket = get_bucket(actual_runs)
@@ -178,3 +164,55 @@ def score_over_predictions(
     window.status = "scored"
 
     db.flush()
+
+def submit_prediction(
+    db: Session,
+    user_id: int,
+    match_id: str,
+    game_no: int,
+    innings: int,
+    over_index: int,
+    bucket: str,
+):
+    """Save a fan's prediction if the over window is still open."""
+
+    try:
+        window = (
+            db.query(PredictionWindow)
+            .filter(
+                PredictionWindow.match_id == match_id,
+                PredictionWindow.game_no == game_no,
+                PredictionWindow.innings == innings,
+                PredictionWindow.over_index == over_index,
+            )
+            .with_for_update()
+            .first()
+        )
+
+        if window is None or window.status != "open":
+            raise ValueError("Prediction window is closed")
+
+        prediction = Prediction(
+            user_id=user_id,
+            match_id=match_id,
+            game_no=game_no,
+            innings=innings,
+            over_index=over_index,
+            bucket=bucket,
+            status="pending",
+            points=0,
+        )
+
+        db.add(prediction)
+        db.commit()
+        db.refresh(prediction)
+
+        return prediction
+
+    except IntegrityError:
+        db.rollback()
+        raise ValueError("You have already predicted for this over")
+
+    except Exception:
+        db.rollback()
+        raise

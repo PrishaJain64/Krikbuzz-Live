@@ -3,13 +3,13 @@ import { Logo, ThemeToggle } from '../components'
 import { useApp } from '../context'
 import LiveScore from '../LiveScore'
 
-const chips = (list) => <div className="balls">{list.map((x) => <i key={x} data-b={x}>{x}</i>)}</div>
+// Alt text for the card images in public/features
 const features = [
-  ['((•))', 'Ball-by-Ball Live Updates', 'Ultra-low latency sub-second commentary', <div className="radar">🏏</div>],
-  ['↗', 'Predict the Next Over', '', <div className="mini"><small>Over Predictor</small>{chips(['1', '2', '4', '6', 'W', 'Dot'])}</div>],
-  ['🏅', 'Compete on Leaderboards', '', <div className="mini">1 Fan — 198 XP<br />2 Junior — 39 XP<br />3 Bavior — 30 XP 🏆</div>],
-  ['💬', 'Chat with Cricket Fans', 'Live fan room reactions', <div className="mini">Who wins from here? 😄😂<br />👍 57 👎 23</div>],
-  ['✨', 'AI-Powered Match Insights', 'Ask anything about the match', <div className="mini">What is India’s win probability if Bumrah bowls the 19th? <b>AI: 79.4%</b></div>],
+  'Ball-by-Ball Live Updates: ultra-low latency, sub-second commentary',
+  'Predict the Next Over',
+  'Compete on Leaderboards',
+  'Chat with Cricket Fans: live fan room reactions',
+  'AI-Powered Match Insights',
 ]
 const steps = [
   ['Watch', 'Live HD multi-angle player feeds'], ['Predict', 'Guess the outcome ball-by-ball'],
@@ -21,7 +21,7 @@ const columns = {
 }
 
 export default function Landing() {
-  const { user, signOut } = useApp()
+  const { user, signOut, theme } = useApp()
   return (
     <div className="landing">
       <header className="nav">
@@ -51,9 +51,7 @@ export default function Landing() {
           <p className="eyebrow">ENGINEERED FOR THE ULTIMATE FAN EXPERIENCE</p>
           <h2>Everything You Need to Follow the Game</h2>
           <div className="features">
-            {features.map(([icon, title, text, art]) => (
-              <article key={title}><span className="icon">{icon}</span><h3>{title}</h3><p>{text}</p>{art}</article>
-            ))}
+            {features.map((alt, i) => <img key={alt} src={`/features/${i + 1}-${theme}.${i === 0 && theme === 'light' ? 'svg' : 'png'}`} alt={alt} />)}
           </div>
         </section>
         <section id="how">
