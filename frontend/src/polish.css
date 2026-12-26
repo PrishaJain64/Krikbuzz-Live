@@ -1,0 +1,47 @@
+/* Very light green gradient behind every page */
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(90% 55% at 100% 20%,#10b77f1f,transparent 70%),radial-gradient(80% 55% at 0 80%,#10b77f1a,transparent 70%),linear-gradient(180deg,transparent 30%,#10b77f12)}
+:root[data-theme=light] body::before{background:radial-gradient(90% 55% at 100% 20%,#10b77f26,transparent 70%),radial-gradient(80% 55% at 0 80%,#10b77f20,transparent 70%),linear-gradient(180deg,#10b77f08,#10b77f1c)}
+body:has(.match-nav){background:var(--bg)}
+
+/* Navigation: one line that scrolls sideways */
+.nav nav{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none;min-width:0}
+.nav nav::-webkit-scrollbar{display:none}
+.nav nav a{flex:none;scroll-snap-align:start;padding:4px 0}
+
+/* Home page: scroll reveal */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .6s ease,transform .6s ease}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}}
+
+/* Home page: smaller cards */
+.features img{flex:0 1 280px;min-width:220px}
+
+/* 4 Steps to Cricket Glory: gradient and connecting line */
+#how h2{width:max-content;max-width:100%;margin-inline:auto;background:linear-gradient(90deg,var(--link),#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.steps{counter-reset:none;gap:28px}
+.steps li{padding:16px;background:linear-gradient(145deg,color-mix(in srgb,var(--green) 24%,var(--card)),var(--card) 70%);border-color:color-mix(in srgb,var(--green) 35%,var(--line))}
+.steps .icon{background:linear-gradient(135deg,#10b77f,#38bdf8);color:#04140e;font-weight:700}
+.steps h3{margin:10px 0 4px}
+.steps p{margin:0}
+.steps li:not(:last-child)::after{content:'';display:block;position:absolute;left:100%;top:50%;width:29px;height:3px;border:0;background:linear-gradient(90deg,#10b77f,#38bdf8)}
+
+@media(max-width:760px){
+  .nav{padding:6px 12px;gap:4px 8px}
+  .nav .logo{height:36px}
+  .nav .btn{padding:4px 10px;font-size:13px}
+  .nav nav{order:3;width:100%;gap:18px;padding:2px 0;font-size:14px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .nav nav::after{content:'';flex:0 0 24px}
+  .match-nav .logo{height:44px}
+
+  .features{gap:10px}
+  .features img{flex-basis:100%;min-width:0;max-width:310px}
+
+  .steps{grid-template-columns:minmax(0,1fr);gap:22px;max-width:360px;margin-inline:auto}
+  .steps li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center;padding:12px 14px}
+  .steps .icon{grid-row:span 2}
+  .steps h3{margin:0}
+  .steps li:not(:last-child)::after{left:33px;top:100%;width:3px;height:23px;background:linear-gradient(#10b77f,#38bdf8)}
+}
+
+/* Let the stadium photo fade into the page without a hard edge */
+.landing .hero{-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}

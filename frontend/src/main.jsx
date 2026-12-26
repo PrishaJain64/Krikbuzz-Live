@@ -8,6 +8,7 @@ import Signup from './pages/Signup'
 import Matches from './pages/Matches'
 import MatchCentre from './pages/MatchCentre'
 import './styles.css'
+import './polish.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <AppProvider>
