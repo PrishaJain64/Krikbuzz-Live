@@ -1,5 +1,11 @@
 
-from sqlalchemy import String, Integer, CheckConstraint
+from sqlalchemy import (
+    String,
+    Integer,
+    CheckConstraint,
+    DateTime,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -13,6 +19,10 @@ class User(Base):
         CheckConstraint(
             "role IN ('fan', 'admin')",
             name="check_user_role"
+        ),
+        CheckConstraint(
+            "avatar_type IN ('preset', 'custom')",
+            name="check_avatar_type"
         ),
     )
 
@@ -43,4 +53,41 @@ class User(Base):
         String(20),
         default="fan",
         nullable=False
+    )
+
+    created_at: Mapped[DateTime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False
+    )
+
+    avatar_type: Mapped[str] = mapped_column(
+        String(20),
+        default="preset",
+        nullable=False
+    )
+
+    avatar_id: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True
+    )
+
+    avatar_url: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True
+    )
+
+    avatar_public_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True
+    )
+
+    backdrop_url: Mapped[str | None] = mapped_column(
+        String(500),
+        nullable=True
+    )
+
+    backdrop_public_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True
     )

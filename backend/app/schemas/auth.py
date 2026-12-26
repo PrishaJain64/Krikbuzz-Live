@@ -1,5 +1,6 @@
 
 from pydantic import BaseModel, EmailStr, Field
+from datetime import datetime
 
 
 class SignupRequest(BaseModel):
@@ -18,6 +19,7 @@ class LoginRequest(BaseModel):
     password: str
 
 
+
 class UserResponse(BaseModel):
 
     id: int
@@ -25,9 +27,18 @@ class UserResponse(BaseModel):
     email: EmailStr
     role: str
 
+    created_at: datetime
+
+    avatar_type: str
+    avatar_id: str | None
+    avatar_url: str | None
+
+    backdrop_url: str | None
+
     model_config = {
         "from_attributes": True
     }
+
 
 
 class TokenResponse(BaseModel):

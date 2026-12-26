@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.engine.replay import replay_engine
 from app.realtime.redis_bus import RedisBus
 from app.realtime.websocket import router as websocket_router
+from app.api.profile import router as profile_router
 
 logger = logging.getLogger(__name__)
 
@@ -59,4 +60,4 @@ def health_check():
 app.include_router(auth_router)
 app.include_router(matches_router)
 app.include_router(websocket_router)
-
+app.include_router(profile_router)

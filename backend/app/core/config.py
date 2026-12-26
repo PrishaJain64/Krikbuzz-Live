@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     CRICKET_API_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
 
+    # Cloudinary
+    CLOUDINARY_CLOUD_NAME: str
+    CLOUDINARY_API_KEY: str
+    CLOUDINARY_API_SECRET: str
+
     GROQ_API_KEY: str
     GROQ_MODEL: str = "openai/gpt-oss-120b"
 
