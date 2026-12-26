@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { useApp } from '../context'
-import { getChat, sendChat } from '../api'
+import { useApp } from '../../../context/AppContext'
+import { getChat, sendChat } from '../../../api'
 
 const emojis = ['🏏', '🔥', '👏', '🎉', '😂', '😮', '😢', '💪', '🙌', '❤️', '🇮🇳', '🇦🇺']
 
-export default function FanChat({ live }) {
+export default function FanChat({ matchId, live }) {
   const { user, token } = useApp()
   const [past, setPast] = useState([])
   const [text, setText] = useState('')
@@ -16,7 +16,7 @@ export default function FanChat({ live }) {
   const messages = [...new Map([...past, ...live, ...sent].map((m) => [m.id, m])).values()]
     .sort((a, b) => a.id - b.id)
 
-  useEffect(() => { getChat('demo', token).then(setPast).catch((e) => setError(e.message)) }, [token])
+  useEffect(() => { getChat(matchId, token).then(setPast).catch((e) => setError(e.message)) }, [token])
   useEffect(() => { box.current.scrollTop = box.current.scrollHeight }, [messages.length])
 
   async function submit(e) {
@@ -24,7 +24,7 @@ export default function FanChat({ live }) {
     if (!text.trim() || busy) return
     setBusy(true); setError('')
     try {
-      const message = await sendChat('demo', token, text.trim())
+      const message = await sendChat(matchId, token, text.trim())
       setSent((all) => [...all, message])
       setText('')
     } catch (err) {

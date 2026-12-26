@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AuthLayout, Field, Google } from '../components'
-import { useApp } from '../context'
-import { post } from '../api'
+import AuthLayout from './AuthLayout'
+import Google from './GoogleButton'
+import { Field } from '../../components/ui/Field'
+import { useApp } from '../../context/AppContext'
+import { post } from '../../api'
 
 export default function Login() {
   const { signIn } = useApp()

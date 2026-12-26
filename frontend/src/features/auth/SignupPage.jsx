@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AuthLayout, Field, Google } from '../components'
-import { useApp } from '../context'
-import { post } from '../api'
+import AuthLayout from './AuthLayout'
+import Google from './GoogleButton'
+import { Field } from '../../components/ui/Field'
+import { useApp } from '../../context/AppContext'
+import { post } from '../../api'
 
 const strength = (p) =>
   [p.length >= 8, /[A-Z]/.test(p) && /[a-z]/.test(p), /\d/.test(p), /[^A-Za-z0-9]/.test(p)]
@@ -22,7 +24,7 @@ export default function Signup() {
     setError(''); setBusy(true)
     try {
       signIn(await post('signup', { name: f.get('name').trim(), email: f.get('email'), password }))
-      navigate('/matches')
+      navigate('/welcome')
     } catch (err) {
       setError(err.message); setBusy(false)
     }

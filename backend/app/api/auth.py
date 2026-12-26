@@ -138,7 +138,9 @@ def google_login(
         func.lower(User.email) == email.lower()
     ).first()
 
-    if not user:
+    is_new = user is None
+
+    if is_new:
         user = User(
             name=(claims.get("name") or email.split("@")[0])[:100],
             email=email,
@@ -152,5 +154,6 @@ def google_login(
 
     return {
         "token": create_access_token(user.id),
-        "user": user
+        "user": user,
+        "is_new": is_new
     }

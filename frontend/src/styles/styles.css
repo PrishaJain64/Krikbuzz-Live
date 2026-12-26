@@ -217,12 +217,6 @@ form{grid-template-columns:minmax(0,1fr)}
 .lock:disabled{opacity:1;background:color-mix(in srgb,var(--green) 18%,var(--card));color:var(--text)}
 
 /* Match centre components */
-.menu{display:none;position:relative}
-.menu summary{list-style:none;cursor:pointer;position:relative;width:38px;height:38px}
-.menu summary::-webkit-details-marker{display:none}
-.menu summary::after{content:'';position:absolute;right:0;bottom:0;width:11px;height:11px;border-radius:50%;background:var(--green);border:2px solid var(--bg)}
-.menu summary .avatar{width:38px;height:38px}
-.menu>div{position:absolute;right:0;top:46px;z-index:10;display:grid;gap:10px;min-width:180px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0008}
 .avatar{background:none}
 .flag{width:54px;height:36px;border-radius:5px;flex:none}
 .scoreboard{text-align:left;padding:0 16px 12px;overflow:hidden}
@@ -269,13 +263,6 @@ form{grid-template-columns:minmax(0,1fr)}
 
 /* Phone layout for the match centre */
 @media(max-width:760px){
-  body:has(.match-nav){background:radial-gradient(90% 45% at 100% 25%,#10b77f1c,transparent),radial-gradient(80% 40% at 0 75%,#10b77f14,transparent),var(--bg);background-attachment:fixed}
-  html:has(.match-nav),body:has(.match-nav){overflow-x:clip}
-  .match-nav{position:static;flex-wrap:nowrap;gap:8px;background:var(--card)}
-  .match-nav>nav,.match-nav .actions>.btn{display:none}
-  .match-nav .actions{flex:1;justify-content:flex-end;flex-wrap:nowrap;min-width:0}
-  .match-nav .logo{height:52px}
-  .menu{display:block;flex:none}
   .status{font-size:11px;font-weight:600;text-transform:uppercase;border:1px solid var(--line);border-radius:8px;padding:6px 10px;line-height:1.3;min-width:0}
   .status[data-ok=true]{border-color:color-mix(in srgb,var(--green) 40%,var(--line));background:color-mix(in srgb,var(--green) 10%,transparent)}
 
@@ -357,7 +344,6 @@ form{grid-template-columns:minmax(0,1fr)}
   .teams strong{font-size:26px}
   .teams b{font-size:12px}
   .status{font-size:9px;padding:5px 6px}
-  .match-nav .logo{height:42px}
   .ranks th:nth-child(3){width:46px}
   .ranks th:nth-child(3){font-size:0}
   .ranks th:nth-child(3)::after{content:'Picks';font-size:9px}
@@ -385,7 +371,6 @@ form{grid-template-columns:minmax(0,1fr)}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .msg.ai{background:color-mix(in srgb,var(--text) 10%,var(--card));border:1px solid var(--line);border-radius:10px;padding:8px 12px;white-space:pre-line}
 @media(max-width:760px){
-  .match-nav .actions>.btn.theme{display:inline-block;flex:none;white-space:nowrap;font-size:12px;padding:6px 8px}
 }
 
 .suggest{display:flex;flex-wrap:nowrap;overflow-x:auto;margin:0 0 12px;padding-bottom:8px;position:sticky;top:0;background:var(--card);scrollbar-width:thin}
@@ -396,7 +381,5 @@ form{grid-template-columns:minmax(0,1fr)}
 .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .facts span{font-size:14px}
 .facts b{display:block}
-.to-matches{text-decoration:none}
 @media(max-width:760px){
-  .match-nav .actions>.btn.to-matches{display:inline-block;flex:none;font-size:12px;padding:6px 8px}
 }

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
-import { useApp } from '../context'
-import { getSummaries } from '../api'
+import { useApp } from '../../../context/AppContext'
+import { getSummaries } from '../../../api'
 
-export default function InningsSummary({ live, game, innings }) {
+export default function InningsSummary({ matchId, live, game, innings }) {
   const { token } = useApp()
   const [past, setPast] = useState({ game: 0, list: [] })
 
   // Covers fans who join or reload after an innings has ended
   useEffect(() => {
-    getSummaries('demo', token).then((list) => setPast({ game, list })).catch(() => {})
+    getSummaries(matchId, token).then((list) => setPast({ game, list })).catch(() => {})
   }, [token, game, innings])
 
   const all = new Map([...(past.game === game ? past.list : []), ...live].map((s) => [s.innings, s]))

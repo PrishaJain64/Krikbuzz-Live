@@ -35,6 +35,10 @@ export function Flag({ team }) {
 }
 
 const paths = {
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  home: 'M3 11l9-8 9 8M5 10v10h14V10',
+  calendar: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
+  bell: 'M6 16V10a6 6 0 0 1 12 0v6l2 2H4zM10 21h4',
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.500a4 4 0 0 1 0 7M22 21v-2a4 4 0 0 0-3-3.800',
   trophy: 'M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M9 18h6',
 }

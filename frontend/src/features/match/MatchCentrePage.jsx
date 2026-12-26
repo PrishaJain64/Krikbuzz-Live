@@ -1,20 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { Logo, ThemeToggle, UserMenu } from '../components'
-import { getCommentary } from '../api'
-import useSideScroll from '../useSideScroll'
-import { Flag } from '../art'
-import Commentary from '../Commentary'
-import Scorecard from './Scorecard'
-import { useApp } from '../context'
-import useMatchFeed from '../useMatchFeed'
-import WagonWheel from '../WagonWheel'
-import { batter, bowler, label, overs, partnership } from '../stats'
-import Predictions from './Predictions'
-import Leaderboard from './Leaderboard'
-import FanChat from './FanChat'
-import AskMatch from './AskMatch'
-import InningsSummary from './InningsSummary'
+import { getCommentary } from '../../api'
+import useSideScroll from '../../hooks/useSideScroll'
+import { Flag } from '../../components/ui/art'
+import Commentary from './Commentary'
+import Scorecard from './tabs/Scorecard'
+import { useApp } from '../../context/AppContext'
+import useMatchFeed from './useMatchFeed'
+import WagonWheel from './WagonWheel'
+import { batter, bowler, label, overs, partnership } from './stats'
+import Predictions from './tabs/Predictions'
+import Leaderboard from './tabs/Leaderboard'
+import FanChat from './tabs/FanChat'
+import AskMatch from './tabs/AskMatch'
+import InningsSummary from './tabs/InningsSummary'
 
 // Batting order of the demo replay (the feed does not send team names)
 const teams = ['India', 'Australia']
@@ -22,8 +21,8 @@ const tabs = [['', 'Overview'], ['scorecard', 'Scorecard'], ['commentary', 'Comm
 
 export default function MatchCentre() {
   const { user, token } = useApp()
-  const { tab = '' } = useParams()
-  const { balls: all, status, chats, summaries, lines } = useMatchFeed('demo')
+  const { id, tab = '' } = useParams()
+  const { balls: all, status, chats, summaries, lines } = useMatchFeed(id)
   const bar = useRef(null)
   useSideScroll(bar, !!user)
   const [saved, setSaved] = useState({})
@@ -34,7 +33,7 @@ export default function MatchCentre() {
     let active = true
     async function load() {
       for (let since = 0; active;) {
-        const { commentary } = await getCommentary('demo', token, since)
+        const { commentary } = await getCommentary(id, token, since)
         if (active) setSaved((s) => ({ ...s, ...Object.fromEntries(commentary.map((c) => [c.seq, c.text])) }))
         if (commentary.length < 100) return
         since = commentary.at(-1).seq
@@ -48,8 +47,7 @@ export default function MatchCentre() {
     const active = bar.current?.querySelector('[aria-current]')
     if (active) bar.current.scrollLeft = active.offsetLeft - (bar.current.clientWidth - active.clientWidth) / 2
   }, [tab, user])
-  if (!user) return <Navigate to="/login" replace />
-  if (!tabs.some(([path]) => path === tab)) return <Navigate to="/match/demo" replace />
+  if (!tabs.some(([path]) => path === tab)) return <Navigate to={`/match/${id}`} replace />
 
   const commentary = { ...saved, ...lines }
   const last = all[all.length - 1]
@@ -64,30 +62,21 @@ export default function MatchCentre() {
 
   return (
     <>
-      <header className="nav match-nav">
-        <Logo />
-        <div className="actions">
-          {status !== 'Connected' && <span className="status" role="status">{status}</span>}
-          <Link className="btn ghost to-matches" to="/matches">Matches</Link>
-          <ThemeToggle />
-          <UserMenu />
-        </div>
-      </header>
-
       <main className="wrap centre">
+        {status !== 'Connected' && <p className="status" role="status">{status}</p>}
         <nav className="tabs" ref={bar} aria-label="Match sections">
           {tabs.map(([path, name]) => (
-            <Link key={name} to={path ? `/match/demo/${path}` : '/match/demo'} replace
+            <Link key={name} to={path ? `/match/${id}/${path}` : `/match/${id}`} replace
               aria-current={path === tab ? 'page' : undefined}>{name}</Link>
           ))}
         </nav>
 
-        {tab === 'predictions' ? <Predictions balls={all} />
-          : tab === 'leaderboard' ? <Leaderboard balls={all} />
+        {tab === 'predictions' ? <Predictions matchId={id} balls={all} />
+          : tab === 'leaderboard' ? <Leaderboard matchId={id} balls={all} />
           : tab === 'scorecard' ? <Scorecard balls={all} teams={teams} />
           : tab === 'commentary' ? <Commentary balls={all} lines={commentary} />
-          : tab === 'chat' ? <FanChat live={chats} />
-          : tab === 'ask' ? <AskMatch balls={all} />
+          : tab === 'chat' ? <FanChat matchId={id} live={chats} />
+          : tab === 'ask' ? <AskMatch matchId={id} balls={all} />
           : !last ? (
           <p className="panel">Waiting for the next ball…</p>
         ) : (
@@ -148,7 +137,7 @@ export default function MatchCentre() {
           </>
         )}
 
-        {!tab && last && <InningsSummary live={summaries} game={last.game_no} innings={last.innings} />}
+        {!tab && last && <InningsSummary matchId={id} live={summaries} game={last.game_no} innings={last.innings} />}
       </main>
     </>
   )

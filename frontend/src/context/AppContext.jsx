@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { getMe } from '../api'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -37,10 +38,25 @@ export function AppProvider({ children }) {
     setSession(data)
   }
   const signOut = () => { clear(); setSession(null) }
+  // Saves profile edits into whichever storage holds the session
+  const updateUser = (user) => setSession((current) => {
+    if (!current) return current
+    const next = { ...current, user }
+    const store = localStorage.getItem('session') ? localStorage : sessionStorage
+    store.setItem('session', JSON.stringify(next))
+    return next
+  })
+  useEffect(() => {
+    window.addEventListener('session-expired', signOut)
+    return () => window.removeEventListener('session-expired', signOut)
+  }, [])
+  // Picks up name or avatar changes made on another device
+  useEffect(() => { if (session?.token) getMe(session.token).then(updateUser).catch(() => {}) }, [session?.token])
+
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark')
 
   return (
-    <Ctx.Provider value={{ theme, toggleTheme, user: session?.user, token: session?.token, signIn, signOut }}>
+    <Ctx.Provider value={{ theme, toggleTheme, user: session?.user, token: session?.token, signIn, signOut, updateUser }}>
       {children}
     </Ctx.Provider>
   )

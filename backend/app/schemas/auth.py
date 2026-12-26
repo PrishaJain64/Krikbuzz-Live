@@ -45,6 +45,7 @@ class TokenResponse(BaseModel):
 
     token: str
     user: UserResponse
+    is_new: bool = False
 
 
 class GoogleLoginRequest(BaseModel):

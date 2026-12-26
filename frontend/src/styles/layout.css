@@ -1,0 +1,49 @@
+/* Shared shell: top bar, bottom bar */
+html,body{overflow-x:clip}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.nav{height:64px;flex-wrap:nowrap;padding:8px max(14px,calc(50% - 520px))}
+.nav .logo{height:44px}
+.nav .actions{flex-wrap:nowrap}
+.round,.profile-link .user-avatar{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font:inherit}
+.round .glyph,.user-avatar .glyph{width:100%;height:100%;padding:18%;background:none;color:inherit}
+.user-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;display:inline-block;background:var(--card);color:var(--muted)}
+.notify{position:relative}
+.popover{position:fixed;top:60px;right:12px;z-index:10;display:grid;gap:10px;width:260px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0008}
+.popover label{display:flex;justify-content:space-between;gap:12px}
+nav.bottom-nav{position:fixed;inset:auto 0 0;z-index:6;justify-content:center;gap:0;flex-wrap:nowrap;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.bottom-nav a{flex:1;max-width:180px;height:63px;display:grid;place-content:center;justify-items:center;font-size:12px}
+.bottom-nav a.active{color:var(--link)}
+.bottom-nav .glyph{width:24px;height:24px;padding:0;background:none;color:inherit}
+.auth{min-height:calc(100vh - 128px)}
+.centre .tabs{top:64px}
+.pinned{bottom:74px}
+p.status{text-align:center;margin:12px 0 0}
+
+/* Profile */
+.profile{max-width:720px;padding-block:8px 32px}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-top:8px;padding:20px;border:1px solid var(--green);border-radius:14px;color:#fff;background:linear-gradient(#06101abb,#06101add),url(/stadium.jpg) center/cover}
+.banner>div{flex:1;min-width:160px;overflow-wrap:anywhere}
+.banner h1,.banner p{margin:0}
+.banner small{color:#cbd5df}
+.banner .user-avatar{width:80px;height:80px;border:3px solid var(--green)}
+.stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.stat-grid .panel{display:grid;align-content:start;margin:0}
+.stat-grid b{font-size:22px}
+.activity .entry{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.entry span{display:grid;min-width:0}
+.entry>b{color:var(--link);white-space:nowrap}
+.avatar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:10px}
+.avatar-grid button{padding:3px;aspect-ratio:1;border:2px solid transparent;border-radius:50%;background:none;cursor:pointer}
+.avatar-grid button[aria-pressed=true]{border-color:var(--green)}
+.avatar-grid img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.logout{margin-top:24px}
+
+/* Ask the Match: suggestions stay on top, the thread scrolls */
+.ask{display:flex;flex-direction:column;height:calc(100dvh - 224px);min-height:440px}
+.ask .suggest{flex:none;top:64px;z-index:2}
+.ask .thread{flex:1;height:auto;min-height:0}
+@media(max-width:760px){.ask .suggest{top:116px}}
+.avatar-grid label{aspect-ratio:1;display:grid;place-items:center;overflow:hidden;padding:3px;border:2px dashed var(--line);border-radius:50%;text-align:center;font-size:12px;cursor:pointer}
+.avatar-grid label.on{border:2px solid var(--green)}
+.avatar-grid label:focus-within{outline:2px solid var(--link)}
+.avatar-grid input{position:absolute;opacity:0;width:1px;height:1px}

@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
-import { Logo, ThemeToggle } from '../components'
-import { useApp } from '../context'
-import { getCurrent, getUpcoming } from '../api'
-import LiveScore from '../LiveScore'
+import { useApp } from '../../context/AppContext'
+import { getCurrent, getUpcoming } from '../../api'
+import LiveScore from '../match/LiveScore'
 
 const filters = ['All', 'Live', 'Upcoming', 'Completed', 'IPL', 'T20I', 'Tests']
 
@@ -32,7 +30,7 @@ function Team({ name, info }) {
 }
 
 export default function Matches() {
-  const { user, token, signOut } = useApp()
+  const { token, signOut } = useApp()
   const [upcoming, setUpcoming] = useState(null)
   const [error, setError] = useState('')
   const [current, setCurrent] = useState([])
@@ -58,8 +56,6 @@ export default function Matches() {
     return () => clearInterval(timer)
   }, [token])
 
-  if (!user) return <Navigate to="/login" replace />
-
   const visible = (m) =>
     matchesFilter(m, filter) &&
     `${m.name} ${m.venue} ${m.teams?.join(' ') || ''}`.toLowerCase().includes(search.trim().toLowerCase())
@@ -82,15 +78,6 @@ export default function Matches() {
 
   return (
     <>
-      <header className="nav">
-        <Logo />
-        <div className="actions">
-          <ThemeToggle />
-          <span>{user.name}</span>
-          <button className="btn ghost" onClick={signOut}>Log out</button>
-        </div>
-      </header>
-
       <main className="wrap matches">
         <h1>Matches</h1>
         <p className="muted">Find live, upcoming and completed cricket fixtures.</p>

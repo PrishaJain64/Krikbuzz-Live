@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { useApp } from '../context'
-import { askMatch } from '../api'
+import { useApp } from '../../../context/AppContext'
+import { askMatch } from '../../../api'
 import { batter, bowler } from '../stats'
-import useSideScroll from '../useSideScroll'
+import useSideScroll from '../../../hooks/useSideScroll'
 
 const suggestions = ['Who is the top scorer?', 'How many wickets have fallen?', 'What is the current run rate?',
   'Who is bowling?', 'How many runs are required to win?', 'How has the innings progressed?']
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
 
-export default function AskMatch({ balls }) {
+export default function AskMatch({ matchId, balls }) {
   const { token } = useApp()
   const [chat, setChat] = useState([])
   const [text, setText] = useState('')
@@ -34,7 +34,7 @@ export default function AskMatch({ balls }) {
     setChat((c) => [...c, { mine: true, text: question }])
     let answer
     try {
-      answer = (await askMatch('demo', token, question.trim())).answer
+      answer = (await askMatch(matchId, token, question.trim())).answer
     } catch (err) {
       answer = `Could not get an answer. ${err.message}`
     }
@@ -51,7 +51,7 @@ export default function AskMatch({ balls }) {
 
   return (
     <>
-      <section className="panel">
+      <section className="panel ask">
         <h3>Ask the Match</h3>
         <div className="suggest" ref={row}>
         {suggestions.map((q) => <button key={q} type="button" className="btn ghost" disabled={busy} onClick={() => ask(q)}>{q}</button>)}

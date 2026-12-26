@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
-import { useApp } from '../context'
-import { getLeaderboard } from '../api'
-import { Avatar, Icon } from '../art'
+import { useApp } from '../../../context/AppContext'
+import { getLeaderboard } from '../../../api'
+import { Avatar, Icon } from '../../../components/ui/art'
+
+import UserAvatar from '../../../components/ui/UserAvatar'
 
 const SHOWN = 50
 const accuracy = (p) => (p.played ? `${((p.correct * 100) / p.played).toFixed(1)}%` : '–')
 
-export default function Leaderboard({ balls }) {
+export default function Leaderboard({ matchId, balls }) {
   const { token, user, signOut } = useApp()
   const [players, setPlayers] = useState(null)
   const [error, setError] = useState('')
@@ -16,7 +18,7 @@ export default function Leaderboard({ balls }) {
 
   useEffect(() => {
     let active = true
-    const load = () => getLeaderboard('demo', token)
+    const load = () => getLeaderboard(matchId, token)
       .then((d) => { if (active) { setPlayers(d.leaderboard); setError('') } })
       .catch((e) => active && (e.status === 401 ? signOut() : setError(e.message)))
     load()
@@ -24,12 +26,13 @@ export default function Leaderboard({ balls }) {
     return () => { active = false; clearInterval(timer) }
   }, [token, over])
 
+  const face = (id) => (id === user.id && user.avatar_url ? <UserAvatar url={user.avatar_url} /> : <Avatar id={id} />)
   const me = players?.find((p) => p.user_id === user.id)
   const rest = players?.slice(3, SHOWN) || []
   const row = (p, mine = p.user_id === user.id) => (
     <tr key={p.user_id} className={mine ? 'me' : undefined}>
       <td>#{p.rank}</td>
-      <td><Avatar id={p.user_id} /><span>{p.name}</span>{mine && <em className="you">YOU</em>}</td>
+      <td>{face(p.user_id)}<span>{p.name}</span>{mine && <em className="you">YOU</em>}</td>
       <td>{p.correct} / {p.played}</td>
       <td>{accuracy(p)}</td>
       <td><b>{p.points} PTS</b></td>
@@ -60,7 +63,7 @@ export default function Leaderboard({ balls }) {
             {players.slice(0, 3).map((p) => (
               <li key={p.user_id} data-rank={p.rank}>
                 {p.rank === 1 && <span className="crown" aria-hidden="true">👑</span>}
-                <Avatar id={p.user_id} />
+                {face(p.user_id)}
                 <em>#{p.rank}</em>
                 <strong>{p.name}{p.user_id === user.id && ' (You)'}</strong>
                 <b>{p.points} PTS</b>
@@ -87,7 +90,7 @@ export default function Leaderboard({ balls }) {
           {/* Phones: pin your row to the bottom once it is further down than the first screen */}
           {me && me.rank > 8 && (
             <div className="pinned">
-              <b>#{me.rank}</b><Avatar id={me.user_id} />
+              <b>#{me.rank}</b>{face(me.user_id)}
               <span>You</span><em className="you">YOU</em>
               <span>{me.correct}/{me.played}</span><b>{me.points} PTS</b>
               {me.movement !== 0 && (

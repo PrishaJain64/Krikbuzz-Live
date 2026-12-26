@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
-import { Logo, ThemeToggle } from '../components'
-import { useApp } from '../context'
-import LiveScore from '../LiveScore'
+import { Logo } from '../../components/ui/Logo'
+import { useApp } from '../../context/AppContext'
+import LiveScore from '../match/LiveScore'
 
 // Alt text for the card images in public/features
 const features = [
@@ -21,23 +21,15 @@ const columns = {
 }
 
 export default function Landing() {
-  const { user, signOut, theme } = useApp()
+  const { user, theme } = useApp()
   return (
     <div className="landing">
-      <header className="nav">
-        <Logo />
-        <div className="actions">
-          <ThemeToggle />
-          {user ? <button className="btn ghost" onClick={signOut}>Log out</button>
-            : <><Link className="btn ghost" to="/login">Login</Link><Link className="btn" to="/signup">Sign Up</Link></>}
-        </div>
-      </header>
-
       <div className="hero" id="top">
         <p className="pill"><b>●</b> THE FUTURE OF CRICKET BROADCASTING</p>
         <h1>EVERY BALL.<br />EVERY MOMENT. LIVE.</h1>
         <p>Experience ultra-low-latency ball-by-ball telemetry, real-time over predictions, AI match insights, and live fan arenas.</p>
-        <div className="actions"><Link className="btn" to="/matches">▶ Watch Live</Link><Link className="btn ghost" to="/matches">Explore Matches</Link></div>
+        <div className="actions"><Link className="btn" to="/matches">▶ Watch Live</Link>{user ? <Link className="btn ghost" to="/matches">Explore Matches</Link>
+          : <Link className="btn ghost" to="/signup">Sign Up</Link>}</div>
       </div>
 
       <main className="wrap">

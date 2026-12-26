@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useApp } from '../context'
-import { getLeaderboard, getPredictions, predict } from '../api'
+import { useApp } from '../../../context/AppContext'
+import { getLeaderboard, getPredictions, predict } from '../../../api'
 import { overs } from '../stats'
 
 // Must match PREDICTION_BUCKETS in the backend
@@ -15,7 +15,7 @@ const result = (p) =>
     : p.points === 10 ? ['hit', '✓ Correct']
       : p.points ? ['near', '≈ Adjacent'] : ['miss', '✕ Missed']
 
-export default function Predictions({ balls }) {
+export default function Predictions({ matchId, balls }) {
   const { token, signOut } = useApp()
   const [data, setData] = useState(null)
   const [pick, setPick] = useState(null)
@@ -30,19 +30,19 @@ export default function Predictions({ balls }) {
     : null
 
   const fail = (e) => (e.status === 401 ? signOut() : setError(e.message))
-  const load = () => getPredictions('demo', token).then(setData)
+  const load = () => getPredictions(matchId, token).then(setData)
 
   // Windows open, lock and score as deliveries arrive, so refresh on each one
   useEffect(() => {
     let active = true
-    getPredictions('demo', token)
+    getPredictions(matchId, token)
       .then((d) => { if (active) { setData(d); setError('') } })
       .catch((e) => active && fail(e))
     return () => { active = false }
   }, [token, last?.seq])
 
   useEffect(() => {
-    getLeaderboard('demo', token)
+    getLeaderboard(matchId, token)
       .then((d) => setRank(d.leaderboard.find((p) => p.user_id === user.id)?.rank))
       .catch(() => {})
   }, [token, last?.over_index])
@@ -55,7 +55,7 @@ export default function Predictions({ balls }) {
   async function lockIn() {
     setBusy(true); setError('')
     try {
-      await predict('demo', token, { innings: open.innings, over: open.over, bucket: chosen })
+      await predict(matchId, token, { innings: open.innings, over: open.over, bucket: chosen })
       await load()
     } catch (e) {
       fail(e)
