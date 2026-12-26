@@ -9,3 +9,4 @@ from app.models.outbox import OutboxEvent
 from app.models.prediction_window import PredictionWindow
 from app.models.commentary import Commentary
 from app.models.innings_summary import InningsSummary
+from app.models.notification_preference import NotificationPreference

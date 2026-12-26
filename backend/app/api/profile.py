@@ -1,19 +1,27 @@
+import json
+import logging
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy import and_, case, func
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
+from app.core.cloudinary import delete_image, upload_image
 from app.core.database import get_db
+from app.models.match import Match
+from app.models.notification_preference import NotificationPreference
+from app.models.prediction import Prediction
 from app.models.user import User
 from app.schemas.auth import UserResponse
-import json
-from pathlib import Path
-from app.core.cloudinary import delete_image
-from app.schemas.profile import ProfileUpdateRequest
-from fastapi import File, UploadFile
-from app.core.cloudinary import upload_image
-
-
+from app.schemas.profile import (
+    NotificationPreferencesResponse,
+    NotificationPreferencesUpdate,
+    ProfileStatsResponse,
+    ProfileUpdateRequest,
+    RecentMatchResponse,
+    RecentPredictionResponse,
+)
 router = APIRouter(
     prefix="/api/profile",
     tags=["User Profile"]
@@ -71,6 +79,12 @@ def update_my_profile(
         )
 
     if "name" in updates:
+        if updates["name"] is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Name cannot be empty"
+            )
+
         current_user.name = updates["name"]
 
     if "avatar_id" in updates:
@@ -87,6 +101,12 @@ def update_my_profile(
             / "data"
             / "avatar_catalog.json"
         )
+
+        if not catalog_path.exists():
+            raise HTTPException(
+                status_code=500,
+                detail="Avatar catalog not found"
+            )
 
         with open(catalog_path, "r", encoding="utf-8") as file:
             catalog = json.load(file)
@@ -111,7 +131,15 @@ def update_my_profile(
         old_avatar_type = None
         old_avatar_public_id = None
 
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to update profile"
+        )
+
     db.refresh(current_user)
 
     # Delete an old custom avatar only after the database update succeeds.
@@ -335,7 +363,15 @@ def remove_profile_backdrop(
     current_user.backdrop_url = None
     current_user.backdrop_public_id = None
 
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to remove backdrop"
+        )
+
     db.refresh(current_user)
 
     if old_public_id:
@@ -346,3 +382,254 @@ def remove_profile_backdrop(
             logging.exception("Failed to delete removed backdrop")
 
     return current_user
+
+
+@router.get("/stats", response_model=ProfileStatsResponse)
+def get_profile_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    # Aggregate scored predictions for every registered user.
+    total_points = func.coalesce(func.sum(Prediction.points), 0)
+
+    rankings = (
+        db.query(
+            User.id.label("user_id"),
+            total_points.label("points")
+        )
+        .outerjoin(
+            Prediction,
+            and_(
+                Prediction.user_id == User.id,
+                Prediction.status == "scored"
+            )
+        )
+        .group_by(User.id)
+        .order_by(total_points.desc(), User.id.asc())
+        .all()
+    )
+
+    global_rank = next(
+        (
+            index
+            for index, row in enumerate(rankings, start=1)
+            if row.user_id == current_user.id
+        ),
+        None
+    )
+
+    # Calculate this user's prediction statistics.
+    stats = db.query(
+        func.count(Prediction.id).label("total_predictions"),
+
+        func.sum(
+            case(
+                (Prediction.status == "scored", 1),
+                else_=0
+            )
+        ).label("scored_predictions"),
+
+        func.sum(
+            case(
+                (
+                    and_(
+                        Prediction.status == "scored",
+                        Prediction.points == 10
+                    ),
+                    1
+                ),
+                else_=0
+            )
+        ).label("correct_predictions"),
+
+        func.coalesce(
+            func.sum(
+                case(
+                    (Prediction.status == "scored", Prediction.points),
+                    else_=0
+                )
+            ),
+            0
+        ).label("total_points"),
+
+        func.count(
+            func.distinct(Prediction.match_id)
+        ).label("matches_participated")
+
+    ).filter(
+        Prediction.user_id == current_user.id
+    ).one()
+
+    scored = stats.scored_predictions or 0
+    correct = stats.correct_predictions or 0
+
+    accuracy = (
+        round((correct / scored) * 100, 2)
+        if scored else 0.0
+    )
+
+    return ProfileStatsResponse(
+        total_points=stats.total_points,
+        total_predictions=stats.total_predictions,
+        correct_predictions=correct,
+        scored_predictions=scored,
+        accuracy=accuracy,
+        matches_participated=stats.matches_participated,
+        global_rank=global_rank
+    )
+
+
+@router.get(
+    "/recent-predictions",
+    response_model=list[RecentPredictionResponse]
+)
+def get_recent_predictions(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    predictions = (
+        db.query(
+            Prediction,
+            Match.name.label("match_name")
+        )
+        .join(Match, Prediction.match_id == Match.id)
+        .filter(Prediction.user_id == current_user.id)
+        .order_by(Prediction.id.desc())
+        .limit(10)
+        .all()
+    )
+
+    return [
+        RecentPredictionResponse(
+            match_id=prediction.match_id,
+            match_name=match_name,
+            game_no=prediction.game_no,
+            innings=prediction.innings,
+            over_index=prediction.over_index,
+            bucket=prediction.bucket,
+            actual_runs=prediction.actual_runs,
+            actual_bucket=prediction.actual_bucket,
+            points=prediction.points,
+            status=prediction.status,
+            scored_at=prediction.scored_at
+        )
+        for prediction, match_name in predictions
+    ]
+
+
+@router.get(
+    "/recent-matches",
+    response_model=list[RecentMatchResponse]
+)
+def get_recent_matches(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    results = (
+        db.query(
+            Match.id.label("match_id"),
+            Match.name.label("match_name"),
+            Match.competition,
+            Match.venue,
+            Match.match_date,
+
+            func.count(Prediction.id).label("total_predictions"),
+
+            func.coalesce(
+                func.sum(
+                    case(
+                        (Prediction.status == "scored", Prediction.points),
+                        else_=0
+                    )
+                ),
+                0
+            ).label("total_points"),
+
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            and_(
+                                Prediction.status == "scored",
+                                Prediction.points == 10
+                            ),
+                            1
+                        ),
+                        else_=0
+                    )
+                ),
+                0
+            ).label("correct_predictions")
+        )
+        .join(Prediction, Prediction.match_id == Match.id)
+        .filter(Prediction.user_id == current_user.id)
+        .group_by(
+            Match.id,
+            Match.name,
+            Match.competition,
+            Match.venue,
+            Match.match_date
+        )
+        .order_by(func.max(Prediction.id).desc())
+        .limit(10)
+        .all()
+    )
+
+    return [
+        RecentMatchResponse(**row._mapping)
+        for row in results
+    ]
+
+
+@router.get(
+    "/notifications",
+    response_model=NotificationPreferencesResponse
+)
+def get_notification_preferences(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    preferences = db.query(NotificationPreference).filter(
+        NotificationPreference.user_id == current_user.id
+    ).first()
+
+    if not preferences:
+        preferences = NotificationPreference(
+            user_id=current_user.id
+        )
+        db.add(preferences)
+        db.commit()
+        db.refresh(preferences)
+
+    return preferences
+
+
+@router.patch(
+    "/notifications",
+    response_model=NotificationPreferencesResponse
+)
+def update_notification_preferences(
+    data: NotificationPreferencesUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    preferences = db.query(NotificationPreference).filter(
+        NotificationPreference.user_id == current_user.id
+    ).first()
+
+    if not preferences:
+        preferences = NotificationPreference(
+            user_id=current_user.id
+        )
+        db.add(preferences)
+
+    updates = data.model_dump(exclude_unset=True)
+
+    for field, value in updates.items():
+        if value is not None:
+            setattr(preferences, field, value)
+
+    db.commit()
+    db.refresh(preferences)
+
+    return preferences
