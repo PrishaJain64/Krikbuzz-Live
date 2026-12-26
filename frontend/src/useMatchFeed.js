@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react'
 export default function useMatchFeed(matchId) {
   const [balls, setBalls] = useState([])
   const [status, setStatus] = useState('Connecting…')
+  const [chats, setChats] = useState([])
 
   useEffect(() => {
     let socket, timer, closed = false, lastSeq = 0
     setBalls([])
+    setChats([])
 
     function connect() {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -17,6 +19,8 @@ export default function useMatchFeed(matchId) {
         if (message.type === 'match_reset') {
           lastSeq = 0
           setBalls([])
+        } else if (message.type === 'chat') {
+          setChats((all) => [...all, message].slice(-100))
         } else if (message.type === 'ball' && message.seq > lastSeq) {
           lastSeq = message.seq
           // A ball from a new replay replaces the old one, even if the reset was missed
@@ -36,5 +40,5 @@ export default function useMatchFeed(matchId) {
     return () => { closed = true; clearTimeout(timer); socket.close() }
   }, [matchId])
 
-  return { balls, status }
+  return { balls, status, chats }
 }

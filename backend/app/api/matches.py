@@ -389,6 +389,24 @@ async def send_chat_message(
         "moderation_status": message.moderation_status,
     }
 
+@router.get("/{match_id}/chat")
+def chat_history(
+    match_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    rows = (
+        db.query(ChatMessage.id, ChatMessage.user_id, ChatMessage.text, User.name)
+        .join(User, User.id == ChatMessage.user_id)
+        .filter(ChatMessage.match_id == match_id,
+                ChatMessage.moderation_status == "approved")
+        .order_by(ChatMessage.id.desc())
+        .limit(50)
+        .all()
+    )
+    return [dict(row._mapping) for row in reversed(rows)]
+
+
 @router.get("/{match_id}/commentary")
 def get_commentary(
     match_id: str,

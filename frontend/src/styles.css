@@ -367,3 +367,13 @@ form{grid-template-columns:minmax(0,1fr)}
 .ranks .avatar{vertical-align:middle}
 @media(max-width:760px){.columns{gap:0}}
 @media(max-width:360px){.ranks td:nth-child(2) .avatar{display:none}}
+
+.thread{display:flex;flex-direction:column;gap:10px;height:min(50vh,420px);overflow-y:auto}
+.msg{align-self:flex-start;max-width:80%;overflow-wrap:anywhere}
+.msg p{margin:2px 0}
+.msg.mine{align-self:flex-end;background:#10b77f22;border-radius:10px;padding:6px 12px}
+.compose{display:flex;gap:8px;margin-top:12px}
+.compose input{flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.suggest{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.facts{display:flex;flex-wrap:wrap;gap:8px}
+.facts span{border:1px solid var(--line);border-radius:8px;padding:8px 12px}

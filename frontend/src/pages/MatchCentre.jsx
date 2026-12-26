@@ -10,15 +10,17 @@ import WagonWheel from '../WagonWheel'
 import { batter, bowler, label, overs, partnership } from '../stats'
 import Predictions from './Predictions'
 import Leaderboard from './Leaderboard'
+import FanChat from './FanChat'
+import AskMatch from './AskMatch'
 
 // Batting order of the demo replay (the feed does not send team names)
 const teams = ['India', 'Australia']
-const tabs = [['', 'Overview'], ['scorecard', 'Scorecard'], ['commentary', 'Commentary'], ['predictions', 'Predictions'], ['leaderboard', 'Leaderboard']]
+const tabs = [['', 'Overview'], ['scorecard', 'Scorecard'], ['commentary', 'Commentary'], ['predictions', 'Predictions'], ['leaderboard', 'Leaderboard'], ['chat', 'Fan Chat'], ['ask', 'Ask the Match']]
 
 export default function MatchCentre() {
   const { user } = useApp()
   const { tab = '' } = useParams()
-  const { balls: all, status } = useMatchFeed('demo')
+  const { balls: all, status, chats } = useMatchFeed('demo')
   const bar = useRef(null)
   // Keep the selected tab in view on narrow screens
   useEffect(() => {
@@ -62,6 +64,8 @@ export default function MatchCentre() {
           : tab === 'leaderboard' ? <Leaderboard balls={all} />
           : tab === 'scorecard' ? <Scorecard balls={all} teams={teams} />
           : tab === 'commentary' ? <Commentary balls={all} />
+          : tab === 'chat' ? <FanChat live={chats} />
+          : tab === 'ask' ? <AskMatch balls={all} />
           : !last ? (
           <p className="panel">Waiting for the next ball…</p>
         ) : (
