@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context'
 import { getChat, sendChat } from '../api'
 
+const emojis = ['🏏', '🔥', '👏', '🎉', '😂', '😮', '😢', '💪', '🙌', '❤️', '🇮🇳', '🇦🇺']
+
 export default function FanChat({ live }) {
   const { user, token } = useApp()
   const [past, setPast] = useState([])
@@ -10,6 +12,7 @@ export default function FanChat({ live }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const box = useRef(null)
+  const [picker, setPicker] = useState(false)
   const messages = [...new Map([...past, ...live, ...sent].map((m) => [m.id, m])).values()]
     .sort((a, b) => a.id - b.id)
 
@@ -43,7 +46,15 @@ export default function FanChat({ live }) {
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      {picker && (
+        <div className="emojis">
+          {emojis.map((e) => (
+            <button key={e} type="button" onClick={() => setText((t) => (t + e).length <= 280 ? t + e : t)}>{e}</button>
+          ))}
+        </div>
+      )}
       <form className="compose" onSubmit={submit}>
+        <button type="button" className="btn ghost" aria-label="Add emoji" aria-expanded={picker} onClick={() => setPicker(!picker)}>😊</button>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={280} aria-label="Message" placeholder="Send a message to the match room" />
         <button className="btn" disabled={busy || !text.trim()}>Send</button>
       </form>

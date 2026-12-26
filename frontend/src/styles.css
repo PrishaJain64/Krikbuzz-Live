@@ -377,3 +377,26 @@ form{grid-template-columns:minmax(0,1fr)}
 .suggest{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .facts{display:flex;flex-wrap:wrap;gap:8px}
 .facts span{border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+
+.centre,.centre .tabs{min-width:0}
+.centre .tabs{scrollbar-width:thin;touch-action:pan-x pan-y}
+.centre .tabs a{flex:1 0 auto;white-space:nowrap;text-align:center}
+.suggest{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.msg.ai{background:color-mix(in srgb,var(--text) 10%,var(--card));border:1px solid var(--line);border-radius:10px;padding:8px 12px;white-space:pre-line}
+@media(max-width:760px){
+  .match-nav .actions>.btn.theme{display:inline-block;flex:none;white-space:nowrap;font-size:12px;padding:6px 8px}
+}
+
+.suggest{display:flex;flex-wrap:nowrap;overflow-x:auto;margin:0 0 12px;padding-bottom:8px;position:sticky;top:0;background:var(--card);scrollbar-width:thin}
+.suggest .btn{flex:none;white-space:nowrap}
+.score .duel{grid-template-columns:1fr}
+.emojis{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.emojis button{font-size:20px;padding:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.facts span{font-size:14px}
+.facts b{display:block}
+.to-matches{text-decoration:none}
+@media(max-width:760px){
+  .match-nav .actions>.btn.to-matches{display:inline-block;flex:none;font-size:12px;padding:6px 8px}
+}

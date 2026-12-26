@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { Logo, ThemeToggle, UserMenu } from '../components'
+import { getCommentary } from '../api'
+import useSideScroll from '../useSideScroll'
 import { Flag } from '../art'
 import Commentary from '../Commentary'
 import Scorecard from './Scorecard'
@@ -12,16 +14,35 @@ import Predictions from './Predictions'
 import Leaderboard from './Leaderboard'
 import FanChat from './FanChat'
 import AskMatch from './AskMatch'
+import InningsSummary from './InningsSummary'
 
 // Batting order of the demo replay (the feed does not send team names)
 const teams = ['India', 'Australia']
 const tabs = [['', 'Overview'], ['scorecard', 'Scorecard'], ['commentary', 'Commentary'], ['predictions', 'Predictions'], ['leaderboard', 'Leaderboard'], ['chat', 'Fan Chat'], ['ask', 'Ask the Match']]
 
 export default function MatchCentre() {
-  const { user } = useApp()
+  const { user, token } = useApp()
   const { tab = '' } = useParams()
-  const { balls: all, status, chats } = useMatchFeed('demo')
+  const { balls: all, status, chats, summaries, lines } = useMatchFeed('demo')
   const bar = useRef(null)
+  useSideScroll(bar, !!user)
+  const [saved, setSaved] = useState({})
+  const game = all[0]?.game_no
+  // Commentary written before this fan joined; live lines arrive over the socket
+  useEffect(() => {
+    if (!game || !token) return
+    let active = true
+    async function load() {
+      for (let since = 0; active;) {
+        const { commentary } = await getCommentary('demo', token, since)
+        if (active) setSaved((s) => ({ ...s, ...Object.fromEntries(commentary.map((c) => [c.seq, c.text])) }))
+        if (commentary.length < 100) return
+        since = commentary.at(-1).seq
+      }
+    }
+    load().catch(() => {}) // the built-in line is shown instead
+    return () => { active = false }
+  }, [game, token, status])
   // Keep the selected tab in view on narrow screens
   useEffect(() => {
     const active = bar.current?.querySelector('[aria-current]')
@@ -30,6 +51,7 @@ export default function MatchCentre() {
   if (!user) return <Navigate to="/login" replace />
   if (!tabs.some(([path]) => path === tab)) return <Navigate to="/match/demo" replace />
 
+  const commentary = { ...saved, ...lines }
   const last = all[all.length - 1]
   const innings = last ? all.filter((b) => b.innings === last.innings) : []
   const over = innings.filter((b) => b.over_index === last?.over_index)
@@ -44,9 +66,9 @@ export default function MatchCentre() {
     <>
       <header className="nav match-nav">
         <Logo />
-        <nav><Link to="/">Home</Link><Link to="/matches" aria-current="page">Matches</Link></nav>
         <div className="actions">
-          <span className="status" role="status" data-ok={status === 'Connected'}>● {status === 'Connected' ? 'Live stream connected' : status}</span>
+          {status !== 'Connected' && <span className="status" role="status">{status}</span>}
+          <Link className="btn ghost to-matches" to="/matches">Matches</Link>
           <ThemeToggle />
           <UserMenu />
         </div>
@@ -63,7 +85,7 @@ export default function MatchCentre() {
         {tab === 'predictions' ? <Predictions balls={all} />
           : tab === 'leaderboard' ? <Leaderboard balls={all} />
           : tab === 'scorecard' ? <Scorecard balls={all} teams={teams} />
-          : tab === 'commentary' ? <Commentary balls={all} />
+          : tab === 'commentary' ? <Commentary balls={all} lines={commentary} />
           : tab === 'chat' ? <FanChat live={chats} />
           : tab === 'ask' ? <AskMatch balls={all} />
           : !last ? (
@@ -126,7 +148,7 @@ export default function MatchCentre() {
           </>
         )}
 
-        {!tab && last && <Commentary balls={innings.slice(-8)} />}
+        {!tab && last && <InningsSummary live={summaries} game={last.game_no} innings={last.innings} />}
       </main>
     </>
   )

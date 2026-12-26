@@ -1,4 +1,3 @@
-import { useLayoutEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo, ThemeToggle } from '../components'
 import { useApp } from '../context'
@@ -21,35 +20,12 @@ const columns = {
   Company: ['About', 'Blog', 'Careers'], Legal: ['Legal Policy', 'Privacy Policy'],
 }
 
-// Fade sections in as they are scrolled into view
-function useReveal() {
-  useLayoutEffect(() => {
-    if (!window.IntersectionObserver) return
-    const items = document.querySelectorAll('.landing :is(.eyebrow, section h2, .features img, .steps li, footer>div)')
-    const observer = new IntersectionObserver((entries) => {
-      entries.filter((e) => e.isIntersecting).forEach((e, i) => {
-        e.target.style.transitionDelay = `${i * 90}ms`
-        e.target.classList.add('in')
-        observer.unobserve(e.target)
-      })
-    }, { threshold: 0.15 })
-    items.forEach((el) => { el.classList.add('reveal'); observer.observe(el) })
-    return () => observer.disconnect()
-  }, [])
-}
-
 export default function Landing() {
-  useReveal()
   const { user, signOut, theme } = useApp()
   return (
     <div className="landing">
       <header className="nav">
         <Logo />
-        <nav>
-          <a href="#top" aria-current="page">Home</a><Link to="/matches">Matches</Link>
-          <Link to="/match/demo/predictions">Predictions</Link><Link to="/match/demo/leaderboard">Leaderboard</Link>
-          <a href="#live">Live Center</a><a href="#how">News</a>
-        </nav>
         <div className="actions">
           <ThemeToggle />
           {user ? <button className="btn ghost" onClick={signOut}>Log out</button>

@@ -75,7 +75,6 @@ export default function Matches() {
         <small>vs</small>
         <Team name={m.teams?.[1] || 'TBC'} info={m.teamInfo} />
       </div>
-      {m.score?.map((x) => <p key={x.inning}><small>{x.inning}</small><br /><b>{x.r}/{x.w}</b> ({x.o})</p>)}
       <b className="win">{m.status}</b>
     </article>
   )
@@ -85,7 +84,6 @@ export default function Matches() {
     <>
       <header className="nav">
         <Logo />
-        <nav><Link to="/">Home</Link><Link to="/matches" aria-current="page">Matches</Link></nav>
         <div className="actions">
           <ThemeToggle />
           <span>{user.name}</span>
@@ -137,7 +135,7 @@ export default function Matches() {
                   </div>
                   <hr />
                   <b>{when(m.dateTimeGMT)}</b>
-                  <p>{m.venue}</p>
+                  {m.venue && !/^tbc/i.test(m.venue) && <p>{m.venue}</p>}
                 </article>
               ))}
             </div>

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 // The feed carries no written commentary, so each line is built from the delivery itself
 function describe(b) {
   if (b.is_wicket) {
@@ -15,10 +16,37 @@ const badge = (b) =>
   b.is_wicket ? 'WICKET' : `${b.total_runs} RUN${b.total_runs === 1 ? '' : 'S'}`
 const kind = (b) => (b.is_wicket ? 'out' : b.batter_runs >= 4 ? 'boundary' : undefined)
 
-export default function Commentary({ balls }) {
+const canSpeak = 'speechSynthesis' in window
+
+export default function Commentary({ balls, lines = {} }) {
+  const [on, setOn] = useState(false)
+  const spoken = useRef(null)
+  const latest = balls.at(-1)
+  const text = latest ? lines[latest.seq] || describe(latest) : ''
+
+  function say() {
+    if (!latest || spoken.current === latest.seq) return
+    spoken.current = latest.seq
+    // Skip a ball rather than fall behind the live feed
+    if (!speechSynthesis.speaking) speechSynthesis.speak(new SpeechSynthesisUtterance(text))
+  }
+  function toggle() {
+    if (on) speechSynthesis.cancel()
+    else { spoken.current = null; say() } // phones need the first line to start from a tap
+    setOn(!on)
+  }
+  // Wait briefly so the backend's line can replace the built-in one
+  useEffect(() => {
+    if (!on) return
+    const timer = setTimeout(say, 1200)
+    return () => clearTimeout(timer)
+  }, [on, latest?.seq, text])
+  useEffect(() => () => { if (canSpeak) speechSynthesis.cancel() }, [])
+
   return (
     <section className="panel">
       <h3>Ball-by-Ball Commentary</h3>
+      {canSpeak && <button type="button" className="btn ghost" aria-pressed={on} onClick={toggle}>{on ? '🔇 Stop voice' : '🔊 Listen'}</button>}
       {[...balls].reverse().map((b) => (
         <article className="comm" key={b.seq} data-kind={kind(b)}>
           <header>
@@ -26,7 +54,7 @@ export default function Commentary({ balls }) {
             <b>{b.bowler} to {b.batter}</b>
             <span className="badge">{badge(b)}</span>
           </header>
-          <p>{describe(b)}</p>
+          <p>{lines[b.seq] || describe(b)}</p>
         </article>
       ))}
     </section>

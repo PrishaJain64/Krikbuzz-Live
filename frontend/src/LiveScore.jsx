@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import useMatchFeed from './useMatchFeed'
-import { batter, bowler, label, overs } from './stats'
+import { batter, bowler, overs } from './stats'
 
 export function liveState(all) {
   const last = all.at(-1)
@@ -32,19 +32,13 @@ export default function LiveScore() {
       <p><em className="tag">● LIVE</em> <small>T20 World Cup 2024 replay · India vs Australia</small></p>
       <div className="duel">
         <div>
-          <h3>{s.flag} {s.team} {last.score}/{last.wickets} <small>({overs(last.legal_balls)} ov)</small></h3>
+          <h3>{s.team} {last.score}/{last.wickets} <small>({overs(last.legal_balls)} ov)</small></h3>
           <p><b>CRR: {last.crr?.toFixed(2)}</b></p>
           <small>Batters: {a.name} {a.runs}{a.out ? '' : '*'} ({a.balls}), {b.name} {b.runs} ({b.balls})<br />Bowler: {bowl.name} {bowl.figures}</small>
-        </div>
-        <div>
-          <h3>{s.other} {s.chasing && `${s.first.score}/${s.first.wickets}`} {s.otherFlag}</h3>
-          <p>{s.note}</p>
+          {s.chasing && <p>{s.note}</p>}
         </div>
       </div>
       <div className="row recent">
-        <div className="balls"><small>RECENT:</small>
-          {innings.slice(-6).map((x) => <i key={x.seq} data-b={x.is_wicket ? 'W' : x.batter_runs}>{label(x)}</i>)}
-        </div>
         <Link className="btn" to="/match/demo">Enter Match Centre →</Link>
       </div>
     </section>

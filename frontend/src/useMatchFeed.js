@@ -4,11 +4,15 @@ export default function useMatchFeed(matchId) {
   const [balls, setBalls] = useState([])
   const [status, setStatus] = useState('Connecting…')
   const [chats, setChats] = useState([])
+  const [lines, setLines] = useState({})
+  const [summaries, setSummaries] = useState([])
 
   useEffect(() => {
     let socket, timer, closed = false, lastSeq = 0
     setBalls([])
     setChats([])
+    setLines({})
+    setSummaries([])
 
     function connect() {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -19,6 +23,11 @@ export default function useMatchFeed(matchId) {
         if (message.type === 'match_reset') {
           lastSeq = 0
           setBalls([])
+          setSummaries([])
+        } else if (message.type === 'innings_summary') {
+          setSummaries((all) => [...all.filter((s) => s.innings !== message.innings), message])
+        } else if (message.type === 'commentary') {
+          setLines((all) => ({ ...all, [message.seq]: message.text }))
         } else if (message.type === 'chat') {
           setChats((all) => [...all, message].slice(-100))
         } else if (message.type === 'ball' && message.seq > lastSeq) {
@@ -40,5 +49,5 @@ export default function useMatchFeed(matchId) {
     return () => { closed = true; clearTimeout(timer); socket.close() }
   }, [matchId])
 
-  return { balls, status, chats }
+  return { balls, status, chats, summaries, lines }
 }

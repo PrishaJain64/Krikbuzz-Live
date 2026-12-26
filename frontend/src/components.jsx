@@ -15,7 +15,7 @@ export function Logo() {
 export function ThemeToggle() {
   const { theme, toggleTheme } = useApp()
   return (
-    <button type="button" className="btn ghost" onClick={toggleTheme}>
+    <button type="button" className="btn ghost theme" onClick={toggleTheme}>
       {theme === 'dark' ? '☀ Light' : '☾ Dark'}
     </button>
   )

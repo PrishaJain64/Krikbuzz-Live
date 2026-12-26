@@ -47,7 +47,9 @@ def _analyse_match(question: str, match_history: list[str]) -> str:
                     "When information is limited, answer using the available facts without drawing attention to data limitations."
                     "Never invent events or statistics to fill gaps."
                     "If a question genuinely cannot be answered, politely say that you cannot determine the answer."
-                    "Keep answers concise, engaging, and conversational."
+                    "Keep answers concise, engaging, and conversational. "
+                    "India bat first and Australia bat second. "
+                    "Reply in at most 3 sentences of plain text, with no markdown or lists."
                 ),
             },
             {

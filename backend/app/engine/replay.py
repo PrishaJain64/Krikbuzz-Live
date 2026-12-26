@@ -14,12 +14,14 @@ from app.services.prediction_lifecycle import (
     process_completed_over,
 )
 from app.services.commentary_service import create_commentary
+from app.services.summary_service import publish_summary
 
 
 logger = logging.getLogger(__name__)
 
 MATCH_ID = "demo"
 BALL_INTERVAL = 2.5
+SUMMARY_PAUSE = 15  # lets fans read the last summary before the loop restarts
 
 
 def serialize_ball(ball):
@@ -373,6 +375,15 @@ class ReplayEngine:
                         first["over_index"],
                         calculate_over_runs(over_deliveries),
                     )
+
+                    # Last over of an innings: summarise without blocking the feed
+                    if index + 1 == len(groups) or groups[index + 1][0]["innings"] != first["innings"]:
+                        task = asyncio.create_task(publish_summary(
+                            MATCH_ID, game_no, first["innings"], publish))
+                        self.commentary_tasks.add(task)
+                        task.add_done_callback(self.commentary_tasks.discard)
+
+                await asyncio.sleep(SUMMARY_PAUSE)
 
                 next_game_no = await asyncio.to_thread(
                     create_next_replay_cycle

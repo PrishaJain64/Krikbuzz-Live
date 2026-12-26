@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../context'
 import { askMatch } from '../api'
 import { batter, bowler } from '../stats'
+import useSideScroll from '../useSideScroll'
 
 const suggestions = ['Who is the top scorer?', 'How many wickets have fallen?', 'What is the current run rate?',
   'Who is bowling?', 'How many runs are required to win?', 'How has the innings progressed?']
@@ -12,10 +13,20 @@ export default function AskMatch({ balls }) {
   const [chat, setChat] = useState([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
+  const row = useRef(null)
+  useSideScroll(row, true)
+  const thread = useRef(null)
+  // Follow the newest question, the loading line and the answer
+  useEffect(() => {
+    thread.current.scrollTo({ top: thread.current.scrollHeight, behavior: 'smooth' })
+  }, [chat.length, busy])
   const last = balls.at(-1)
   const innings = balls.filter((b) => b.innings === last?.innings)
-  const top = [...new Set(innings.map((b) => b.batter))]
-    .map((n) => batter(innings, n)).sort((a, b) => b.runs - a.runs)[0]
+  const best = (names, stat, order) => [...new Set(names)].map((n) => stat(innings, n)).sort(order)[0]
+  const top = best(innings.map((b) => b.batter), batter, (a, b) => b.runs - a.runs)
+  // figures read overs-maidens-runs-wickets: most wickets first, then fewest runs
+  const part = (p, i) => Number(p.figures.split('-')[i])
+  const ace = best(innings.map((b) => b.bowler), bowler, (a, b) => part(b, 3) - part(a, 3) || part(a, 2) - part(b, 2))
 
   async function ask(question) {
     if (question.trim().length < 3 || busy) return
@@ -40,21 +51,20 @@ export default function AskMatch({ balls }) {
 
   return (
     <>
-      <div className="suggest">
-        {suggestions.map((q) => <button key={q} type="button" className="btn ghost" disabled={busy} onClick={() => ask(q)}>{q}</button>)}
-      </div>
       <section className="panel">
         <h3>Ask the Match</h3>
+        <div className="suggest" ref={row}>
+        {suggestions.map((q) => <button key={q} type="button" className="btn ghost" disabled={busy} onClick={() => ask(q)}>{q}</button>)}
+      </div>
         {last && (
           <p className="facts">
-            <span>Score <b>{last.score}/{last.wickets}</b></span>
             <span>Top scorer <b>{top.name} {top.runs} ({top.balls})</b></span>
-            <span>Bowler <b>{last.bowler} {bowler(innings, last.bowler).figures}</b></span>
+            <span>Top bowler <b>{ace.name} {part(ace, 3)}/{part(ace, 2)}</b></span>
           </p>
         )}
-        <div className="thread" aria-live="polite">
+        <div className="thread" ref={thread} aria-live="polite">
           {chat.map((m, i) => (
-            <div key={i} className={m.mine ? 'msg mine' : 'msg'}><b>{m.mine ? 'You' : 'KrikAI'}</b><p>{m.text}</p></div>
+            <div key={i} className={m.mine ? 'msg mine' : 'msg ai'}><b>{m.mine ? 'You' : 'KrikAI'}</b><p>{m.text}</p></div>
           ))}
           {busy && <p className="muted">Reading the match…</p>}
         </div>

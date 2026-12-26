@@ -32,6 +32,7 @@ from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.chat_rate_limiter import check_chat_rate_limit
 from app.services.chat_moderation import moderate_chat_message
 
+from app.services.summary_service import build
 from app.schemas.ask_match import AskMatchRequest, AskMatchResponse
 from app.services.ask_match_service import answer_question
 from app.services.groq_match_analyst import analyse_match
@@ -407,6 +408,26 @@ def chat_history(
     return [dict(row._mapping) for row in reversed(rows)]
 
 
+@router.get("/{match_id}/summaries")
+def innings_summaries(
+    match_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Summaries of innings already finished in the current replay."""
+    ball = replay_engine.current_ball
+    if ball is None or ball["match_id"] != match_id:
+        return []
+
+    left = db.query(Ball.id).filter(
+        Ball.match_id == match_id, Ball.game_no == ball["game_no"],
+        Ball.innings == ball["innings"], Ball.seq > ball["seq"],
+    ).first()
+    done = ball["innings"] - 1 if left else ball["innings"]
+
+    return [build(match_id, ball["game_no"], n) for n in range(1, done + 1)]
+
+
 @router.get("/{match_id}/commentary")
 def get_commentary(
     match_id: str,
@@ -453,6 +474,7 @@ def get_commentary(
             Ball.match_id == match_id,
             Ball.game_no == match.current_game_no,
             Ball.seq > since,
+            Ball.seq <= replay_engine.current_seq,
         )
         .order_by(Ball.seq.asc())
         .limit(limit)
