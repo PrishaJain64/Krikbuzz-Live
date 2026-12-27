@@ -19,7 +19,8 @@ from app.schemas.prediction import PredictionRequest
 from app.services.prediction_service import submit_prediction
 
 from sqlalchemy import and_, case, func
-from app.engine.replay import MATCH_ID, replay_engine
+from app.engine.replay import MATCH_ID, load_deliveries, replay_engine
+from app.services import leaderboard_service
 from app.models.ball import Ball
 from app.models.prediction import Prediction
 from app.models.prediction_window import PredictionWindow
@@ -60,6 +61,28 @@ def fetch_page(offset: int, path: str = "matches") -> list:
 def start_time(match: dict) -> datetime:
     value = datetime.fromisoformat(match["dateTimeGMT"].replace("Z", ""))
     return value.replace(tzinfo=timezone.utc)
+
+
+@router.get("")
+def list_matches(db: Session = Depends(get_db)):
+    return {"matches": [
+        {"id": m.id, "name": m.name, "status": m.status, "venue": m.venue,
+         "competition": m.competition, "game_no": m.current_game_no}
+        for m in db.query(Match).order_by(Match.id).all()
+    ]}
+
+
+@router.get("/{match_id}/balls")
+def balls_since(match_id: str, since: int = 0, db: Session = Depends(get_db)):
+    """Every ball bowled after `since` in the current replay, in order."""
+    if since < 0:
+        raise HTTPException(422, "since must be non-negative")
+    match = db.query(Match).filter(Match.id == match_id).first()
+    if match is None:
+        raise HTTPException(404, "Match not found")
+    # Never return balls that have not been bowled yet
+    upto = replay_engine.current_seq if match_id == MATCH_ID else 0
+    return {"balls": load_deliveries(since, upto, match.current_game_no)}
 
 
 @router.get("/upcoming")
@@ -260,69 +283,10 @@ def get_leaderboard(
     if match is None:
         raise HTTPException(status_code=404, detail="Match not found")
 
-    total_points = func.coalesce(func.sum(Prediction.points), 0)
-
-    # Every registered user is ranked, with 0 points until an over is scored
-    results = (
-        db.query(
-            User.id.label("user_id"),
-            User.name.label("name"),
-            total_points.label("points"),
-            func.count(Prediction.id).label("played"),
-            func.sum(case((Prediction.points == 10, 1), else_=0)).label("correct"),
-        )
-        .outerjoin(Prediction, and_(
-            Prediction.user_id == User.id,
-            Prediction.match_id == match_id,
-            Prediction.status == "scored",
-        ))
-        .group_by(User.id, User.name)
-        .order_by(
-            total_points.desc(),
-            User.id.asc(),
-        )
-        .all()
-    )
-
-    # Compare with the standings before the most recently scored over
-    scored = db.query(Prediction).filter(
-        Prediction.match_id == match_id,
-        Prediction.status == "scored",
-    )
-    latest = scored.order_by(Prediction.scored_at.desc(), Prediction.id.desc()).first()
-    last_points = {}
-
-    if latest:
-        for p in scored.filter(
-            Prediction.game_no == latest.game_no,
-            Prediction.innings == latest.innings,
-            Prediction.over_index == latest.over_index,
-        ):
-            last_points[p.user_id] = p.points
-
-    before = sorted(
-        results,
-        key=lambda r: (-(r.points - last_points.get(r.user_id, 0)), r.user_id),
-    )
-    old_rank = {r.user_id: index for index, r in enumerate(before, start=1)}
-
-    leaderboard = [
-        LeaderboardEntry(
-            rank=index,
-            user_id=result.user_id,
-            name=result.name,
-            points=result.points,
-            correct=result.correct,
-            played=result.played,
-            last_points=last_points.get(result.user_id),
-            movement=old_rank.get(result.user_id, index) - index,
-        )
-        for index, result in enumerate(results, start=1)
-    ]
-
+    rows = leaderboard_service.get(db, match_id, current_user.id)
     return LeaderboardResponse(
         match_id=match_id,
-        leaderboard=leaderboard,
+        leaderboard=[LeaderboardEntry(**row) for row in rows],
     )
 
 

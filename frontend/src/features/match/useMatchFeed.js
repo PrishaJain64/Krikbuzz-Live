@@ -19,6 +19,18 @@ export default function useMatchFeed(matchId) {
     setLines({})
     setSummaries([])
 
+    async function fillGap(since) {
+      try {
+        const res = await fetch(`/api/matches/${matchId}/balls?since=${since}`)
+        const { balls: missed = [] } = await res.json()
+        if (!closed) setBalls((all) => {
+          const bySeq = new Map(all.map((b) => [b.seq, b]))
+          missed.filter((b) => b.game_no === all[0]?.game_no).forEach((b) => bySeq.set(b.seq, b))
+          return [...bySeq.values()].sort((a, b) => a.seq - b.seq)
+        })
+      } catch { /* the next reconnect catches up */ }
+    }
+
     function connect() {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
       socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${matchId}&since=${lastSeq}`)
@@ -36,6 +48,8 @@ export default function useMatchFeed(matchId) {
         } else if (message.type === 'chat') {
           setChats((all) => [...all, message].slice(-100))
         } else if (message.type === 'ball' && message.seq > lastSeq) {
+          // A jump in seq means a live message was lost: fetch what is missing
+          if (lastSeq && message.seq > lastSeq + 1) fillGap(lastSeq)
           lastSeq = message.seq
           // A ball from a new replay replaces the old one, even if the reset was missed
           const replace = stale

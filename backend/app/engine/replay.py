@@ -15,6 +15,7 @@ from app.services.prediction_lifecycle import (
 )
 from app.services.commentary_service import create_commentary
 from app.services.summary_service import publish_summary
+from app.services import leaderboard_service
 
 
 logger = logging.getLogger(__name__)
@@ -115,6 +116,19 @@ async def generate_and_publish_commentary(delivery, publish):
             "Commentary generation failed for source_seq %s",
             delivery.get("source_seq"),
         )
+
+
+async def run_job(job: dict, publish):
+    """Slow work. Normally done by the worker process, or here if Kafka is down."""
+    if job["type"] == "job.commentary":
+        await generate_and_publish_commentary(job["ball"], publish)
+    elif job["type"] == "job.summary":
+        await publish_summary(job["match_id"], job["game_no"], job["innings"], publish)
+    elif job["type"] == "job.stats":
+        try:
+            await asyncio.to_thread(leaderboard_service.refresh, job["match_id"])
+        except Exception:
+            logger.exception("Leaderboard refresh failed")
 
 
 def load_deliveries(since=0, upto=None, game_no=None):
@@ -274,6 +288,7 @@ class ReplayEngine:
         self.commentary_tasks = set()
         self.task = None
         self.restart_lock = asyncio.Lock()
+        self.dispatch = run_job
 
     def start(self, publish):
         self.task = asyncio.create_task(self.run(publish))
@@ -390,12 +405,8 @@ class ReplayEngine:
                         await publish(delivery)
 
                         # Generate commentary without blocking ball replay.
-                        task = asyncio.create_task(
-                            generate_and_publish_commentary(
-                                delivery,
-                                publish,
-                            )
-                        )
+                        task = asyncio.create_task(self.dispatch(
+                            {"type": "job.commentary", "ball": delivery}, publish))
 
                         self.commentary_tasks.add(task)
                         task.add_done_callback(self.commentary_tasks.discard)
@@ -408,11 +419,13 @@ class ReplayEngine:
                         first["over_index"],
                         calculate_over_runs(over_deliveries),
                     )
+                    await self.dispatch({"type": "job.stats", "match_id": MATCH_ID}, publish)
 
                     # Last over of an innings: summarise without blocking the feed
                     if index + 1 == len(groups) or groups[index + 1][0]["innings"] != first["innings"]:
-                        task = asyncio.create_task(publish_summary(
-                            MATCH_ID, game_no, first["innings"], publish))
+                        task = asyncio.create_task(self.dispatch(
+                            {"type": "job.summary", "match_id": MATCH_ID, "game_no": game_no,
+                             "innings": first["innings"]}, publish))
                         self.commentary_tasks.add(task)
                         task.add_done_callback(self.commentary_tasks.discard)
 

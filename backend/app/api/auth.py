@@ -158,6 +158,5 @@ def google_login(
 
     return {
         "token": create_access_token(user.id),
-        "user": user,
-        "is_new": is_new
+        "user": user
     }

@@ -1,11 +1,11 @@
+from app.engine.replay import replay_engine, run_job
 from app.api.push import router as push_router
+from app.services import push_service
 from app.realtime.cluster import Cluster
 from app.realtime.kafka_bus import KafkaBus
 from app.api.password import router as password_router
 
 import logging
-logging.basicConfig(level=logging.INFO)
-
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -35,10 +35,15 @@ async def lifespan(app: FastAPI):
     async def publish(event):
         await cluster.remember(event)
         await publish_event(event)  # Redis fans out to every server's WebSockets
-        if event.get("type") != "chat":
-            await kafka.publish(event)
+        if event.get("type") != "chat" and not await kafka.send(event):
+            push_service.queue(event)
+
+    async def dispatch(job, send):
+        if not await kafka.send(job):
+            await run_job(job, send)
 
     redis_bus.publish = publish
+    replay_engine.dispatch = dispatch
     cluster = Cluster(redis_bus.redis, publish)
     redis_bus.on_event = cluster.on_event
     app.state.cluster = cluster

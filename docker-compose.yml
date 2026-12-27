@@ -21,6 +21,11 @@ services:
 
   backend2: *api
 
+  # Kafka consumers: commentary, summaries, stats, push
+  worker:
+    <<: *api
+    command: python -m app.worker
+
   web:
     build:
       context: ./frontend
