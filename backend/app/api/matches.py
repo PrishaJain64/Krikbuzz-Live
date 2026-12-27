@@ -236,10 +236,11 @@ async def simulate_match(match_id: str, request: Request, admin: User = Depends(
     if match_id != MATCH_ID:
         raise HTTPException(404, "Only the demo match can be simulated")
 
-    try:
-        game_no = await replay_engine.restart(request.app.state.redis_bus.publish)
-    except ValueError as error:
-        raise HTTPException(409, str(error))
+    game_no = await request.app.state.cluster.request_restart()
+    if game_no is None:
+        raise HTTPException(503, "The replay server did not respond. Try again.")
+    if not game_no:
+        raise HTTPException(409, "Could not start a new replay")
 
     return {
         "message": "Simulation started",

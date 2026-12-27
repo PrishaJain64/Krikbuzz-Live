@@ -9,7 +9,12 @@ export default function useMatchFeed(matchId) {
 
   useEffect(() => {
     let socket, timer, closed = false, lastSeq = 0
-    setBalls([])
+    // Show the last saved scorecard until the server sends fresh balls
+    const key = `balls:${matchId}`
+    let saved = []
+    try { saved = JSON.parse(localStorage.getItem(key)) || [] } catch { /* nothing saved */ }
+    let stale = saved.length > 0
+    setBalls(saved)
     setChats([])
     setLines({})
     setSummaries([])
@@ -33,7 +38,13 @@ export default function useMatchFeed(matchId) {
         } else if (message.type === 'ball' && message.seq > lastSeq) {
           lastSeq = message.seq
           // A ball from a new replay replaces the old one, even if the reset was missed
-          setBalls((all) => (all[0] && all[0].game_no !== message.game_no ? [message] : [...all, message]))
+          const replace = stale
+          stale = false
+          setBalls((all) => {
+            const next = replace || (all[0] && all[0].game_no !== message.game_no) ? [message] : [...all, message]
+            try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* storage full */ }
+            return next
+          })
         }
       }
       socket.onclose = (event) => {

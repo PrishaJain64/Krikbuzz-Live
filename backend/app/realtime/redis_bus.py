@@ -20,6 +20,7 @@ class RedisBus:
         )
         self.pubsub = None
         self.listener_task = None
+        self.on_event = lambda event: None
 
     async def start(self):
         """Connect and subscribe before the replay starts."""
@@ -55,6 +56,7 @@ class RedisBus:
 
                 if message and message["type"] == "message":
                     event = json.loads(message["data"])
+                    self.on_event(event)
                     await manager.broadcast(event)
 
                 else:

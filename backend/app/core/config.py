@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     VAPID_PRIVATE_KEY: str = ""
     VAPID_SUBJECT: str = "mailto:admin@krikbuzz.com"
 
+    # Empty means no Kafka; alerts are then sent directly
+    KAFKA_BOOTSTRAP: str = ""
+
     # Cloudinary
     CLOUDINARY_CLOUD_NAME: str
     CLOUDINARY_API_KEY: str
