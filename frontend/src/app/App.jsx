@@ -4,6 +4,7 @@ import AppLayout from '../components/layout/AppLayout'
 import RequireAuth from './RequireAuth'
 import Landing from '../features/home/LandingPage'
 import Login from '../features/auth/LoginPage'
+import ForgotPassword from '../features/auth/ForgotPasswordPage'
 import Signup from '../features/auth/SignupPage'
 import Welcome from '../features/profile/WelcomePage'
 import Profile from '../features/profile/ProfilePage'
@@ -24,6 +25,7 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/signup" element={<Signup />} />
             <Route element={<RequireAuth />}>
               <Route path="/welcome" element={<Welcome />} />

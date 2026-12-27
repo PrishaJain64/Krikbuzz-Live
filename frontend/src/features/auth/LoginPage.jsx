@@ -34,8 +34,7 @@ export default function Login() {
         <Field label="Password" name="password" type="password" />
         <div className="row">
           <label><input type="checkbox" name="remember" defaultChecked /> Remember me</label>
-          <button type="button" className="link"
-            onClick={() => setError('Password reset is not available yet.')}>Forgot password?</button>
+          <Link to="/forgot-password">Forgot password?</Link>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn wide" disabled={busy}>{busy ? 'Logging in…' : 'Log In'}</button>

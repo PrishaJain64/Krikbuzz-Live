@@ -146,11 +146,15 @@ def google_login(
             email=email,
             # The column is required, so store an unguessable password
             password_hash=hash_password(secrets.token_urlsafe(32)),
-            role="fan"
+            role="fan",
+            uses_google=True
         )
         db.add(user)
         db.commit()
         db.refresh(user)
+    elif not user.uses_google:
+        user.uses_google = True
+        db.commit()
 
     return {
         "token": create_access_token(user.id),

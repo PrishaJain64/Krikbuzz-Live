@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     CRICKET_API_KEY: str = ""
     GOOGLE_CLIENT_ID: str = ""
 
+    # Email (password reset codes)
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+
     # Cloudinary
     CLOUDINARY_CLOUD_NAME: str
     CLOUDINARY_API_KEY: str

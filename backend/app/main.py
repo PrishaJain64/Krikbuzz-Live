@@ -1,3 +1,4 @@
+from app.api.password import router as password_router
 
 import logging
 from contextlib import asynccontextmanager
@@ -49,6 +50,7 @@ def health_check():
     return {"status": "ok"}
 
 
+app.include_router(password_router)
 app.include_router(auth_router)
 app.include_router(matches_router)
 app.include_router(websocket_router)

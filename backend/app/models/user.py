@@ -4,6 +4,8 @@ from sqlalchemy import (
     Integer,
     CheckConstraint,
     DateTime,
+    Boolean,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -46,6 +48,14 @@ class User(Base):
 
     password_hash: Mapped[str] = mapped_column(
         String(255),
+        nullable=False
+    )
+
+    # Google accounts cannot reset a password here
+    uses_google: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
         nullable=False
     )
 
