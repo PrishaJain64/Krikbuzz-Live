@@ -15,6 +15,15 @@ function toAlert(m, prefs) {
   return m.type === 'match_reset' && 'A new match has started'
 }
 
+// Android only shows pop-ups sent through the service worker
+async function popUp(body) {
+  try {
+    const worker = await navigator.serviceWorker?.getRegistration()
+    if (worker) await worker.showNotification('Krikbuzz Live', { body })
+    else new Notification('Krikbuzz Live', { body })
+  } catch { /* this browser cannot show pop-ups */ }
+}
+
 export default function useAlerts(userId, prefs) {
   const [alerts, setAlerts] = useState([])
   const latest = useRef(prefs)
@@ -42,7 +51,7 @@ export default function useAlerts(userId, prefs) {
           return next
         })
         if (latest.current.push_notifications && window.Notification?.permission === 'granted') {
-          try { new Notification('Krikbuzz Live', { body: text }) } catch { /* not supported on some phones */ }
+          popUp(text)
         }
       }
       socket.onclose = () => { if (!closed) timer = setTimeout(connect, 3000) }

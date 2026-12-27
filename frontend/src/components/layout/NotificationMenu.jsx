@@ -34,6 +34,11 @@ export default function NotificationMenu() {
 
   function toggle() {
     if (open) markRead()
+    // Pop-ups are on by default, but each new web address must still be allowed by the browser.
+    // Ask here, as browsers only permit this straight from a click.
+    else if (prefs?.push_notifications && window.Notification?.permission === 'default') {
+      Notification.requestPermission().then((p) => p !== 'granted' && setError('Pop-ups are blocked in your browser settings.'))
+    }
     setOpen(!open)
   }
 
