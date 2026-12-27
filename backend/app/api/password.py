@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import hash_password
 from app.models.user import User
-from app.services.email_service import send_otp
+from app.services.email_service import email_configured, send_otp
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["Password reset"])
@@ -65,7 +65,7 @@ def check_code(user: User, code: str) -> None:
 @router.post("/forgot-password")
 def forgot_password(data: EmailRequest, db: Session = Depends(get_db)):
     user = eligible_user(data.email, db)
-    if not settings.SMTP_USER or not settings.SMTP_PASSWORD:
+    if not email_configured():
         raise HTTPException(503, "Email is not set up on the server")
 
     if not store.set(f"otp:wait:{user.id}", 1, nx=True, ex=60):

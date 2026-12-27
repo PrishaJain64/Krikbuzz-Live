@@ -7,8 +7,10 @@ from app.api.password import router as password_router
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 
 from app.api.auth import router as auth_router
 from app.api.matches import router as matches_router
@@ -75,3 +77,18 @@ app.include_router(auth_router)
 app.include_router(matches_router)
 app.include_router(websocket_router)
 app.include_router(profile_router)
+
+# Single-service deploys (Render) serve the built web app from here.
+# The folder does not exist under Docker Compose, where nginx does this.
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
+
+if STATIC_DIR.is_dir():
+    @app.get("/{path:path}", include_in_schema=False)
+    def web_app(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Not Found")
+        file = (STATIC_DIR / path).resolve()
+        if not (file.is_relative_to(STATIC_DIR) and file.is_file()):
+            file = STATIC_DIR / "index.html"
+        # Same header as nginx.conf, needed for Google sign-in
+        return FileResponse(file, headers={"Referrer-Policy": "no-referrer-when-downgrade"})

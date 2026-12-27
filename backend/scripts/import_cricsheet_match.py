@@ -102,7 +102,7 @@ def import_match():
                 over_index = over_data["over"]
                 ball_in_over = 0
 
-                for delivery in over_data["deliveries"]:
+                for actual_index, delivery in enumerate(over_data["deliveries"], start=1):
                     global_seq += 1
 
                     runs = delivery["runs"]
@@ -150,31 +150,34 @@ def import_match():
                             rrr = runs_required * 6 / balls_remaining
 
                     first_wicket = wickets[0] if wickets else {}
+                    actual_delivery = delivery.get(
+                        "actual_delivery", f"{over_index}.{actual_index}"
+                    )
 
                     fielders = first_wicket.get("fielders", [])
 
                     ball = Ball(
                         match_id=MATCH_ID,
                         game_no=1,
-                        seq=seq,
-                        source_seq=seq,
-                        innings=innings,
+                        seq=global_seq,
+                        source_seq=global_seq,
+                        innings=innings_number,
                         over_index=over_index,
                         actual_delivery=actual_delivery,
                         ball_in_over=ball_in_over,
-                        batter=batter,
-                        non_striker=non_striker,
-                        bowler=bowler,
+                        batter=delivery["batter"],
+                        non_striker=delivery["non_striker"],
+                        bowler=delivery["bowler"],
                         total_runs=total_runs,
                         batter_runs=batter_runs,
                         extras=extras,
                         extra_type=extra_type,
                         extras_detail=extras_detail,
                         is_legal=is_legal,
-                        is_wicket=is_wicket,
-                        wickets_detail=wickets_detail,
-                        player_out=player_out,
-                        dismissal_type=dismissal_type,
+                        is_wicket=bool(wickets),
+                        wickets_detail=wickets or None,
+                        player_out=first_wicket.get("player_out"),
+                        dismissal_type=first_wicket.get("kind"),
                         fielders=fielders,
                         cumulative_runs=cumulative_runs,
                         cumulative_wickets=cumulative_wickets,
