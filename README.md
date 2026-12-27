@@ -72,7 +72,7 @@ Never commit `.env` files.
 ## Deploy
 The live app is one free Render web service in Oregon, running HAProxy and two API servers, with
 Render Key Value for Redis and Neon for Postgres. Every push to `main` can redeploy it.
-See [DEPLOY.md](DEPLOY.md) for setup, and [ARCHITECTURE.md](ARCHITECTURE.md) for how it works.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for how it works.
 
 ## Project layout
 ```
