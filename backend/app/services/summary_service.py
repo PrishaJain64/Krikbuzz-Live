@@ -36,14 +36,14 @@ def pick_facts(balls):
     if wickets:
         name, taken = wickets.most_common(1)[0]
         facts["top_bowler"] = f"{name}, {taken} wickets"
-    # Three biggest moments (wicket, then six, then four), shown in match order
+    # Three biggest moments (wicket, six, four, then most runs), shown in match order
     weight = lambda b: 3 if b.is_wicket else {6: 2, 4: 1}.get(b.batter_runs, 0)
-    best = sorted((b for b in balls if weight(b)), key=weight, reverse=True)[:3]
+    best = sorted(balls, key=lambda b: (weight(b), b.total_runs), reverse=True)[:3]
     highlights = [{
         "seq": b.seq,
         "text": f"{b.over_index}.{b.ball_in_over} " + (
             f"{b.player_out} out, bowler {b.bowler}" if b.is_wicket
-            else f"{b.batter} hits {b.bowler} for {b.batter_runs}"),
+            else f"{b.batter} scores {b.batter_runs} off {b.bowler}"),
     } for b in sorted(best, key=lambda b: b.seq)]
     return facts, highlights
 
@@ -71,9 +71,9 @@ def word(facts):
 
 
 def build(match_id, game_no, innings):
-    """Return the stored summary, creating it once. Demo loops reuse it."""
+    """Return this replay's stored summary, creating it once."""
     with SessionLocal() as db:
-        row = db.query(InningsSummary).filter_by(match_id=match_id, innings=innings).first()
+        row = db.query(InningsSummary).filter_by(match_id=match_id, game_no=game_no, innings=innings).first()
         if row is None:
             balls = (db.query(Ball)
                      .filter_by(match_id=match_id, game_no=game_no, innings=innings)
@@ -84,14 +84,14 @@ def build(match_id, game_no, innings):
             except Exception:
                 logger.warning("Using template summary", exc_info=True)
                 text = template(facts)
-            row = InningsSummary(match_id=match_id, innings=innings, text=text, highlights=highlights)
+            row = InningsSummary(match_id=match_id, game_no=game_no, innings=innings, text=text, highlights=highlights)
             db.add(row)
             try:
                 db.commit()
             except IntegrityError:
                 # Another request saved it first
                 db.rollback()
-                row = db.query(InningsSummary).filter_by(match_id=match_id, innings=innings).one()
+                row = db.query(InningsSummary).filter_by(match_id=match_id, game_no=game_no, innings=innings).one()
         return {"innings": innings, "text": row.text, "highlights": row.highlights}
 
 

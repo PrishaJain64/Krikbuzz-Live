@@ -1,5 +1,4 @@
 
-import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -24,20 +23,13 @@ async def lifespan(app: FastAPI):
     await redis_bus.start()
     app.state.redis_bus = redis_bus
 
-    replay_task = asyncio.create_task(
-        replay_engine.run(redis_bus.publish)
-    )
+    replay_engine.start(redis_bus.publish)
 
     logger.info("Krikbuzz Redis replay service started.")
 
     yield
 
-    replay_task.cancel()
-
-    try:
-        await replay_task
-    except asyncio.CancelledError:
-        pass
+    await replay_engine.stop()
 
     await redis_bus.stop()
 

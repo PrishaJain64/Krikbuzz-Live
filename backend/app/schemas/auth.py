@@ -33,8 +33,6 @@ class UserResponse(BaseModel):
     avatar_id: str | None
     avatar_url: str | None
 
-    backdrop_url: str | None
-
     model_config = {
         "from_attributes": True
     }

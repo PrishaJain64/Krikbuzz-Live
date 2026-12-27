@@ -81,13 +81,3 @@ class User(Base):
         String(255),
         nullable=True
     )
-
-    backdrop_url: Mapped[str | None] = mapped_column(
-        String(500),
-        nullable=True
-    )
-
-    backdrop_public_id: Mapped[str | None] = mapped_column(
-        String(255),
-        nullable=True
-    )

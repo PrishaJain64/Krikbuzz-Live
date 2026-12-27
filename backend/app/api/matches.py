@@ -19,12 +19,13 @@ from app.schemas.prediction import PredictionRequest
 from app.services.prediction_service import submit_prediction
 
 from sqlalchemy import and_, case, func
-from app.engine.replay import replay_engine
+from app.engine.replay import MATCH_ID, replay_engine
 from app.models.ball import Ball
 from app.models.prediction import Prediction
 from app.models.prediction_window import PredictionWindow
 from app.schemas.leaderboard import LeaderboardEntry, LeaderboardResponse
 from app.models.commentary import Commentary
+from app.models.innings_summary import InningsSummary
 
 from fastapi import Request
 from app.models.chat import ChatMessage
@@ -231,11 +232,19 @@ def my_predictions(
 
 
 @router.post("/{match_id}/simulate")
-def simulate_match(match_id: str, admin: User = Depends(require_admin)):
+async def simulate_match(match_id: str, request: Request, admin: User = Depends(require_admin)):
+    if match_id != MATCH_ID:
+        raise HTTPException(404, "Only the demo match can be simulated")
+
+    try:
+        game_no = await replay_engine.restart(request.app.state.redis_bus.publish)
+    except ValueError as error:
+        raise HTTPException(409, str(error))
+
     return {
-        "message": "Simulation authorized",
+        "message": "Simulation started",
         "match_id": match_id,
-        "admin": admin.email,
+        "game_no": game_no,
     }
 
 
@@ -426,6 +435,39 @@ def innings_summaries(
     done = ball["innings"] - 1 if left else ball["innings"]
 
     return [build(match_id, ball["game_no"], n) for n in range(1, done + 1)]
+
+
+@router.get("/{match_id}/completed-summaries")
+def completed_summaries(
+    match_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Both innings of the latest replay that finished."""
+    latest = (
+        db.query(InningsSummary.game_no)
+        .filter(InningsSummary.match_id == match_id)
+        .group_by(InningsSummary.game_no)
+        .having(func.count(InningsSummary.id) == 2)
+        .order_by(InningsSummary.game_no.desc())
+        .first()
+    )
+    if latest is None:
+        return {"game_no": None, "innings": []}
+
+    rows = (
+        db.query(InningsSummary)
+        .filter_by(match_id=match_id, game_no=latest.game_no)
+        .order_by(InningsSummary.innings)
+        .all()
+    )
+    return {
+        "game_no": latest.game_no,
+        "innings": [
+            {"innings": r.innings, "text": r.text, "highlights": r.highlights}
+            for r in rows
+        ],
+    }
 
 
 @router.get("/{match_id}/commentary")

@@ -272,6 +272,39 @@ class ReplayEngine:
         self.current_seq = 0
         self.current_ball = None
         self.commentary_tasks = set()
+        self.task = None
+        self.restart_lock = asyncio.Lock()
+
+    def start(self, publish):
+        self.task = asyncio.create_task(self.run(publish))
+
+    async def stop(self):
+        if self.task is None:
+            return
+        tasks = [self.task, *self.commentary_tasks]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        self.task = None
+
+    async def restart(self, publish):
+        """Abandon the current replay and start again from the first ball."""
+        async with self.restart_lock:
+            await self.stop()
+            try:
+                game_no = await asyncio.to_thread(create_next_replay_cycle)
+                self.current_seq = 0
+                self.current_ball = None
+                await publish({
+                    "type": "match_reset",
+                    "match_id": MATCH_ID,
+                    "game_no": game_no,
+                    "message": "Match simulation started.",
+                })
+            finally:
+                # Keep the feed running even if the new cycle could not be created
+                self.start(publish)
+            return game_no
 
     async def run(self, publish):
         """Replay saved deliveries and publish each event through Redis."""

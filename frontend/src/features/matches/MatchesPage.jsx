@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../../context/AppContext'
 import { getCurrent, getUpcoming } from '../../api'
+import CompletedReplay from './CompletedReplay'
 import LiveScore from '../match/LiveScore'
 
 const filters = ['All', 'Live', 'Upcoming', 'Completed', 'IPL', 'T20I', 'Tests']
@@ -129,9 +130,10 @@ export default function Matches() {
           </section>
         )}
 
-        {show('Completed') && results.length > 0 && (
+        {show('Completed') && (visible(demo) || results.length > 0) && (
           <section>
             <h3>Recently Completed</h3>
+            {visible(demo) && <CompletedReplay />}
             <div className="grid">{results.map(card)}</div>
           </section>
         )}

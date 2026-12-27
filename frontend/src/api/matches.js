@@ -12,3 +12,4 @@ export const askMatch = (id, token, question) => authed(`${id}/ask`, token, { qu
 export const getSummaries = (id, token) => authed(`${id}/summaries`, token)
 export const getCommentary = (id, token, since) => authed(`${id}/commentary?since=${since}&limit=100`, token)
 export const predict = (id, token, body) => authed(`${id}/predictions`, token, body)
+export const getCompletedSummaries = (id, token) => authed(`${id}/completed-summaries`, token)
