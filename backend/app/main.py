@@ -1,3 +1,5 @@
+from app.api.push import router as push_router
+from app.services import push_service
 from app.api.password import router as password_router
 
 import logging
@@ -24,6 +26,13 @@ async def lifespan(app: FastAPI):
     await redis_bus.start()
     app.state.redis_bus = redis_bus
 
+    publish_event = redis_bus.publish
+
+    async def publish(event):
+        await publish_event(event)
+        push_service.queue(event)
+
+    redis_bus.publish = publish  # also used when an admin restarts the match
     replay_engine.start(redis_bus.publish)
 
     logger.info("Krikbuzz Redis replay service started.")
@@ -51,6 +60,7 @@ def health_check():
 
 
 app.include_router(password_router)
+app.include_router(push_router)
 app.include_router(auth_router)
 app.include_router(matches_router)
 app.include_router(websocket_router)
