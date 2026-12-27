@@ -18,11 +18,12 @@ TTL = 30
 
 def compute(db: Session, match_id: str) -> list[dict]:
     total_points = func.coalesce(func.sum(Prediction.points), 0)
-    # Every registered user is ranked, with 0 points until an over is scored
+    # Every registered fan is ranked, with 0 points until an over is scored. Admins are left out.
     results = (
         db.query(
             User.id.label("user_id"),
             User.name.label("name"),
+            User.avatar_url.label("avatar_url"),
             total_points.label("points"),
             func.count(Prediction.id).label("played"),
             func.sum(case((Prediction.points == 10, 1), else_=0)).label("correct"),
@@ -32,7 +33,8 @@ def compute(db: Session, match_id: str) -> list[dict]:
             Prediction.match_id == match_id,
             Prediction.status == "scored",
         ))
-        .group_by(User.id, User.name)
+        .filter(User.role != "admin")
+        .group_by(User.id, User.name, User.avatar_url)
         .order_by(total_points.desc(), User.id.asc())
         .all()
     )
@@ -50,7 +52,7 @@ def compute(db: Session, match_id: str) -> list[dict]:
     old_rank = {r.user_id: index for index, r in enumerate(before, start=1)}
 
     return [
-        {"rank": index, "user_id": r.user_id, "name": r.name, "points": int(r.points),
+        {"rank": index, "user_id": r.user_id, "name": r.name, "avatar_url": r.avatar_url, "points": int(r.points),
          "correct": int(r.correct or 0), "played": r.played, "last_points": last_points.get(r.user_id),
          "movement": old_rank.get(r.user_id, index) - index}
         for index, r in enumerate(results, start=1)

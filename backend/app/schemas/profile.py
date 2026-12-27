@@ -21,7 +21,7 @@ class ProfileStatsResponse(BaseModel):
     scored_predictions: int
     accuracy: float
     matches_participated: int
-    global_rank: int
+    global_rank: int | None = None
 
 class RecentPredictionResponse(BaseModel):
     match_id: str
@@ -55,4 +55,4 @@ class NotificationPreferencesResponse(BaseModel):
 class NotificationPreferencesUpdate(BaseModel):
     push_notifications: bool | None = None
     live_ticker_alerts: bool | None = None
-    wicket_notifications: bool | None = None
+    wicket_notifications: bool | None = None

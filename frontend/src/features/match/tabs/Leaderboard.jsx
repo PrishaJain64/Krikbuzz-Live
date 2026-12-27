@@ -26,13 +26,17 @@ export default function Leaderboard({ matchId, balls }) {
     return () => { active = false; clearInterval(timer) }
   }, [token, over])
 
-  const face = (id) => (id === user.id && user.avatar_url ? <UserAvatar url={user.avatar_url} /> : <Avatar id={id} />)
+  // Your own picture comes from the session, so a change shows at once
+  const face = (p) => {
+    const url = p.user_id === user.id ? user.avatar_url : p.avatar_url
+    return url ? <UserAvatar url={url} /> : <Avatar id={p.user_id} />
+  }
   const me = players?.find((p) => p.user_id === user.id)
   const rest = players?.slice(3, SHOWN) || []
   const row = (p, mine = p.user_id === user.id) => (
     <tr key={p.user_id} className={mine ? 'me' : undefined}>
       <td>#{p.rank}</td>
-      <td>{face(p.user_id)}<span>{p.name}</span>{mine && <em className="you">YOU</em>}</td>
+      <td>{face(p)}<span>{p.name}</span>{mine && <em className="you">YOU</em>}</td>
       <td>{p.correct} / {p.played}</td>
       <td>{accuracy(p)}</td>
       <td><b>{p.points} PTS</b></td>
@@ -63,7 +67,7 @@ export default function Leaderboard({ matchId, balls }) {
             {players.slice(0, 3).map((p) => (
               <li key={p.user_id} data-rank={p.rank}>
                 {p.rank === 1 && <span className="crown" aria-hidden="true">👑</span>}
-                {face(p.user_id)}
+                {face(p)}
                 <em>#{p.rank}</em>
                 <strong>{p.name}{p.user_id === user.id && ' (You)'}</strong>
                 <b>{p.points} PTS</b>
@@ -90,7 +94,7 @@ export default function Leaderboard({ matchId, balls }) {
           {/* Phones: pin your row to the bottom once it is further down than the first screen */}
           {me && me.rank > 8 && (
             <div className="pinned">
-              <b>#{me.rank}</b>{face(me.user_id)}
+              <b>#{me.rank}</b>{face(me)}
               <span>You</span><em className="you">YOU</em>
               <span>{me.correct}/{me.played}</span><b>{me.points} PTS</b>
               {me.movement !== 0 && (

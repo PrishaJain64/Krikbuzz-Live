@@ -5,6 +5,7 @@ class LeaderboardEntry(BaseModel):
     rank: int
     user_id: int
     name: str
+    avatar_url: str | None = None
     points: int
     correct: int
     played: int
@@ -14,4 +15,4 @@ class LeaderboardEntry(BaseModel):
 
 class LeaderboardResponse(BaseModel):
     match_id: str
-    leaderboard: list[LeaderboardEntry]
+    leaderboard: list[LeaderboardEntry]

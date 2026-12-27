@@ -25,7 +25,7 @@ export default function ProfilePage() {
     ['Total predictions', `${s.total_predictions} overs`, `across ${s.matches_participated} matches`],
     ['Correct predictions', `${s.correct_predictions} exact`, `of ${s.scored_predictions} scored`],
     ['Prediction accuracy', `${s.accuracy.toFixed(1)}%`, <meter min="0" max="100" value={s.accuracy} aria-label="Accuracy" />],
-    ['Global leaderboard rank', `#${s.global_rank}`, '🏆'],
+    ['Global leaderboard rank', s.global_rank ? `#${s.global_rank}` : '–', '🏆'],
   ]
 
   return (

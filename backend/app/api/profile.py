@@ -259,7 +259,7 @@ def get_profile_stats(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    # Aggregate scored predictions for every registered user.
+    # Aggregate scored predictions for every registered fan (admins are not ranked).
     total_points = func.coalesce(func.sum(Prediction.points), 0)
 
     rankings = (
@@ -274,6 +274,7 @@ def get_profile_stats(
                 Prediction.status == "scored"
             )
         )
+        .filter(User.role != "admin")
         .group_by(User.id)
         .order_by(total_points.desc(), User.id.asc())
         .all()

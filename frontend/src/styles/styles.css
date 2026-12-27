@@ -383,3 +383,12 @@ form{grid-template-columns:minmax(0,1fr)}
 .facts b{display:block}
 @media(max-width:760px){
 }
+
+/* Profile pictures on the leaderboard */
+.podium .user-avatar{width:64px;height:64px;border:3px solid #aab6c4}
+.podium [data-rank='1'] .user-avatar{border-color:#ffc233}
+.podium [data-rank='3'] .user-avatar{border-color:#c98a5e}
+.ranks .user-avatar,.pinned .user-avatar{width:28px;height:28px;vertical-align:middle}
+.ranks .user-avatar{margin-right:10px}
+@media(max-width:760px){.podium .user-avatar{width:58px;height:58px}.ranks .user-avatar{width:24px;height:24px;margin-right:6px}}
+@media(max-width:360px){.ranks .user-avatar{display:none}}
