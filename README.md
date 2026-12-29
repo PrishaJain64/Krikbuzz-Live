@@ -7,13 +7,138 @@ follow the score, predict each over, chat and ask questions about the game.
 (free hosting: the first visit after 15 idle minutes takes about a minute)
 
 ## Features
-- Live scorecard and commentary over WebSocket, with catch-up after a dropped connection
-- Over predictions (0-5, 6-10, 11+ runs) and a leaderboard with profile pictures
-- Fan chat with rate limiting and moderation
-- "Ask the match" questions, with voice input where the browser supports it
-- Innings summaries and in-app alerts
-- Email/password and Google sign-in, password reset by email
-- Admin can restart the match; admins are not ranked
+## 1. Live Match Centre
+
+-   Real-time cricket scoreboard.
+-   Live innings score, runs, and wickets.
+-   Current over and ball information.
+-   Striker, non-striker, and bowler information.
+-   Ball-by-ball delivery updates.
+-   Runs, wickets, and extras tracking.
+-   Current Run Rate (CRR) and Required Run Rate (RRR).
+-   Legal-delivery and over tracking.
+-   Live match-state updates.
+-   Match-reset notifications when a replay cycle restarts.
+
+## 2. Real-Time Ball-by-Ball Updates
+
+-   WebSocket-based live match updates.
+-   Continuous delivery broadcasting.
+-   Unique, increasing sequence numbers for deliveries.
+-   Reconnection support using the last received sequence number.
+-   Recovery of missed deliveries after reconnecting.
+-   Ordered delivery history.
+-   Redis-based real-time message broadcasting.
+-   Background commentary processing that does not block ball
+    publishing.
+-   Configurable replay cadence, currently targeted at one delivery
+    every 2.5 seconds.
+
+**WebSocket endpoint**
+
+``` http
+/ws?matchId=demo&since=0
+```
+
+## 3. AI-Powered Ball-by-Ball Commentary
+
+-   Automatic commentary generation for deliveries.
+-   Commentary informed by delivery context.
+-   Local templates for routine deliveries.
+-   AI-generated commentary for significant events, including:
+    -   Fours
+    -   Sixes
+    -   Wickets
+    -   No-balls
+    -   Other extras
+-   Asynchronous commentary generation.
+-   Template fallback when AI commentary generation fails.
+-   Commentary linked to its original delivery using `source_seq`.
+-   Persistent commentary storage.
+
+The replay engine is designed so commentary generation does not delay
+the delivery broadcast.
+
+## 4. Over Predictions
+
+-   Fans can predict the runs scored in an upcoming over.
+-   Three prediction buckets:
+    -   `0-5`
+    -   `6-10`
+    -   `11+`
+-   Predictions are associated with an innings and over.
+-   Prediction windows are prepared before the relevant over.
+-   Prediction windows lock when the over starts.
+-   Predictions are evaluated after the over is completed.
+-   Users can view their submitted predictions.
+-   Prediction records are stored persistently.
+
+## 5. Leaderboard and Scoring
+
+-   Points awarded based on prediction results.
+-   Automatic prediction evaluation.
+-   Accumulated user scores.
+-   Ranked leaderboard.
+-   Display of user names and scores.
+-   Persistent prediction and scoring records.
+
+## 6. Live Fan Chat
+
+-   Authenticated users can send match-related messages.
+-   Messages are associated with a match.
+-   Persistent chat-message storage.
+-   Real-time chat infrastructure.
+-   Rate limiting to help prevent spam.
+-   AI-powered abusive-content moderation.
+-   Inappropriate messages are rejected.
+
+## 7. AI Ask Match
+
+Fans can ask natural-language questions about the ongoing match.
+
+**Example questions** - What is the current score? - How many sixes have
+been hit? - How many fours have been hit? - How many wickets have
+fallen? - What is the current run rate?
+
+**How it works** 1. The user submits a question. 2. The system
+identifies the question category. 3. Supported questions are mapped to
+predefined database queries. 4. Python retrieves the relevant match
+statistics. 5. The system produces a natural-language answer grounded in
+the retrieved data. 6. Unsupported questions receive a helpful refusal
+or guidance toward supported questions.
+
+Match statistics are retrieved from the database rather than invented by
+the language model.
+
+## 8. Authentication and User Management
+
+-   User registration and login.
+-   JWT-based authentication.
+-   Secure password hashing.
+-   Bearer-token authentication.
+-   Fan and Admin roles.
+-   Public registration for fan accounts.
+-   Protected API endpoints.
+-   Server-side role and permission checks.
+
+## 9. Admin Features
+
+-   Admin-only access to protected operations.
+-   Role-based access control.
+-   Protected match-simulation endpoint.
+-   Server-side enforcement of administrative permissions.
+
+## 10. Continuous Demo Match Simulator
+
+-   Replays historical cricket delivery data.
+-   Uses the India vs Australia 2024 T20 World Cup match as demo data.
+-   Publishes deliveries at the configured replay interval.
+-   Maintains cricket scoring rules.
+-   Handles wides and other illegal deliveries correctly.
+-   Tracks innings and over progression.
+-   Generates commentary alongside the replay.
+-   Automatically starts another replay cycle after completion.
+-   Notifies connected clients when a replay resets.
 
 ## Tech stack
 | Layer | Technology |
